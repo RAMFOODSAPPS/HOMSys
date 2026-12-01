@@ -339,7 +339,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             new Permission { Id = 28, Key = "rdp-uba", Name = "UBA Dashboard", Description = "View the unique buying accounts dashboard built from RDP (distributor) sales files" },
             new Permission { Id = 29, Key = "rdp-upload", Name = "RDP Sales Upload", Description = "Upload RDP (distributor) sales files and maintain the RDP list and channel mapping" },
             new Permission { Id = 30, Key = "tpar", Name = "TPAR Encoding", Description = "Enter TPARs (Trade Promo Analysis Reports) against Approved TASAFs" },
-            new Permission { Id = 31, Key = "tasaf-dashboard", Name = "TASAF Dashboard", Description = "Budget dashboard: approved annual budget vs TASAFs created / approved / completed per sales group and account chain" }
+            new Permission { Id = 31, Key = "tasaf-dashboard", Name = "TASAF Dashboard", Description = "Budget dashboard: approved annual budget vs TASAFs created / approved / completed per sales group and account chain" },
+            new Permission { Id = 32, Key = "collections-view", Name = "Collection Viewing", Description = "View-only: open every branch's collections and their attached files (CNC Viewer); changes nothing" }
         );
 
         // Admin gets all permissions by default
@@ -374,7 +375,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             new RolePermission { RoleId = 1, PermissionId = 28 },
             new RolePermission { RoleId = 1, PermissionId = 29 },
             new RolePermission { RoleId = 1, PermissionId = 30 },
-            new RolePermission { RoleId = 1, PermissionId = 31 }
+            new RolePermission { RoleId = 1, PermissionId = 31 },
+            new RolePermission { RoleId = 1, PermissionId = 32 }
         );
 
         // Seed default admin user (password: Admin@1234)

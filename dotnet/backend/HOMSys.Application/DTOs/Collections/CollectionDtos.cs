@@ -3,8 +3,9 @@ namespace HOMSys.Application.DTOs.Collections;
 /// <summary>Who is asking — built by the controller from the JWT.</summary>
 /// <remarks>CanConfirmPdc = CNC Verifier: confirms matured PDCs (the only trigger of the PDC's JV).
 /// CanEncodeRa = Custodian Verifier: encodes CRs and Remittance Advices for every branch.</remarks>
+/// <summary>CanView = "collections-view" (CNC Viewer, user 2026-12-01): opens every branch's collections and their files, changes nothing.</summary>
 public record CollectionUser(int Id, string Name, bool CanEncode, bool CanVerify, bool CanManage, bool CanTagPdc = false, bool CanConfirmPdc = false,
-    bool CanEncodeRa = false);
+    bool CanEncodeRa = false, bool CanView = false);
 
 public record CollectionSiteDto(int Id, string Code, string Name);
 

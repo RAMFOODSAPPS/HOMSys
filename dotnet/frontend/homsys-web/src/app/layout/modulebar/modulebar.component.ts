@@ -146,7 +146,7 @@ export class ModulebarComponent {
       items: [
         { label: 'New Collection', icon: 'pi pi-wallet', routerLink: '/collections',      permission: 'collections-encode' },
         { label: 'Remittance Advice', icon: 'pi pi-file-import', routerLink: '/collections/remittance', permission: ['collections-ra-encode', 'collections-verify', 'collections-manage'] },
-        { label: 'Collections',    icon: 'pi pi-list',   routerLink: '/collections/list', permission: ['collections-encode', 'collections-verify', 'collections-manage'] },
+        { label: 'Collections',    icon: 'pi pi-list',   routerLink: '/collections/list', permission: ['collections-encode', 'collections-verify', 'collections-manage', 'collections-view'] },
         { label: 'Verification Queue', icon: 'pi pi-check-square', routerLink: '/collections/verify', permission: 'collections-verify' },
         { label: 'Bank Statements', icon: 'pi pi-building-columns', routerLink: '/collections/bank', permission: ['collections-manage', 'collections-verify'] },
         { label: 'Collections Dashboard', icon: 'pi pi-chart-bar', routerLink: '/collections/dashboard', permission: 'collections-manage' }

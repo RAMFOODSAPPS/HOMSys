@@ -9,7 +9,9 @@ namespace HOMSys.API.Controllers;
 /// <summary>Branch collection encoding (Invoice Custodian). Finance read access via collections-verify / -manage.</summary>
 [ApiController]
 [Route("api/collections")]
-[Authorize(Policy = "collections-any")]
+// Reads (list / open / files / invoice history) also take the view-only "collections-view"; every change needs
+// "collections-any" or stricter on its own action.
+[Authorize(Policy = "collections-read")]
 public class CollectionsController(CollectionService collections) : ControllerBase
 {
     private CollectionUser Me => From(User);
@@ -22,7 +24,8 @@ public class CollectionsController(CollectionService collections) : ControllerBa
         user.HasClaim("permission", "collections-manage"),
         user.HasClaim("permission", "pdc-tag"),
         user.HasClaim("permission", "pdc-confirm"),
-        user.HasClaim("permission", "collections-ra-encode"));
+        user.HasClaim("permission", "collections-ra-encode"),
+        user.HasClaim("permission", "collections-view"));
 
     private IActionResult Result<T>((T? data, string? error) r) =>
         r.error is null ? Ok(new { success = true, data = r.data }) : BadRequest(new { success = false, message = r.error });
@@ -68,7 +71,7 @@ public class CollectionsController(CollectionService collections) : ControllerBa
     public async Task<IActionResult> Submit(int id) => Result(await collections.SubmitAsync(Me, id));
 
     /// <summary>Custodian: own Draft/Returned; Finance Manager: any (service enforces).</summary>
-    [HttpPost("{id:int}/void")]
+    [HttpPost("{id:int}/void"), Authorize(Policy = "collections-any")]
     public async Task<IActionResult> Void(int id, [FromBody] ReasonDto dto) => Result(await collections.VoidAsync(Me, id, dto?.Reason));
 
     [HttpPost("{id:int}/verify"), Authorize(Policy = "collections-verify")]
@@ -102,13 +105,13 @@ public class CollectionsController(CollectionService collections) : ControllerBa
     }
 
     /// <summary>Relabel a file: what it is (Deposit Slip, Customer Slip, Service Invoice, ...) and a short note.</summary>
-    [HttpPatch("{id:int}/attachments/{attachmentId:int}")]
+    [HttpPatch("{id:int}/attachments/{attachmentId:int}"), Authorize(Policy = "collections-any")]
     public async Task<IActionResult> LabelAttachment(int id, int attachmentId, [FromBody] AttachmentLabelDto dto) =>
         Result(await collections.LabelAttachmentAsync(Me, id, attachmentId, dto));
 
     /// <summary>"Update supporting documents": a Service Invoice deduction's scanned copy, also after verification
     /// (the service checks who may). Sends the row to HOMS's ordeduc2 when its OR / RPDC is already there.</summary>
-    [HttpPost("{id:int}/deductions/{deductionId:int}/document")]
+    [HttpPost("{id:int}/deductions/{deductionId:int}/document"), Authorize(Policy = "collections-any")]
     [RequestSizeLimit(CollectionService.MaxAttachmentBytes + 1024 * 1024)]
     public async Task<IActionResult> AddDeductionDocument(int id, int deductionId, IFormFile? file)
     {

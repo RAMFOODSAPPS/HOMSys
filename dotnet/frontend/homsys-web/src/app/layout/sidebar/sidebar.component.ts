@@ -269,7 +269,7 @@ import { LayoutService } from '../../core/services/layout.service';
             </a>
           </li>
         }
-        @if (auth.isAdmin() || auth.hasPermission('collections-encode') || auth.hasPermission('collections-verify') || auth.hasPermission('collections-manage')) {
+        @if (auth.isAdmin() || auth.hasPermission('collections-encode') || auth.hasPermission('collections-verify') || auth.hasPermission('collections-manage') || auth.hasPermission('collections-view')) {
           <li class="menu-group">Collections</li>
           @if (auth.isAdmin() || auth.hasPermission('collections-encode')) {
             <li>

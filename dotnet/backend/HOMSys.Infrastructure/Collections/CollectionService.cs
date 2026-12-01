@@ -27,9 +27,9 @@ public partial class CollectionService(AppDbContext db, IAttachmentStore store, 
     private async Task<bool> CanWriteSiteAsync(CollectionUser u, int siteId) =>
         u.CanManage || u.CanEncodeRa || (u.CanEncode && await db.UserBranches.AnyAsync(b => b.UserId == u.Id && b.SiteId == siteId));
 
-    /// <summary>Read: assigned sites, or any site for finance (verify/manage) and the CNC Verifier.</summary>
+    /// <summary>Read: assigned sites, or any site for finance (verify/manage), the CNC Verifier and the CNC Viewer.</summary>
     private async Task<bool> CanReadSiteAsync(CollectionUser u, int siteId) =>
-        u.CanVerify || u.CanConfirmPdc || await CanWriteSiteAsync(u, siteId);
+        u.CanVerify || u.CanConfirmPdc || u.CanView || await CanWriteSiteAsync(u, siteId);
 
     /// <summary>A live PDC is on this slip: its bank match is confirmed by the CNC Verifier only (that posts the JV).</summary>
     private Task<bool> PdcSlipAsync(int batchId) =>
@@ -39,7 +39,7 @@ public partial class CollectionService(AppDbContext db, IAttachmentStore store, 
     public async Task<List<CollectionSiteDto>> GetMySitesAsync(CollectionUser u)
     {
         var q = db.Sites.Where(s => s.IsActive);
-        if (!u.CanManage && !u.CanVerify && !u.CanConfirmPdc && !u.CanTagPdc && !u.CanEncodeRa)
+        if (!u.CanManage && !u.CanVerify && !u.CanConfirmPdc && !u.CanTagPdc && !u.CanEncodeRa && !u.CanView)
             q = q.Where(s => db.UserBranches.Any(b => b.UserId == u.Id && b.SiteId == s.Id));
         var sites = await q.OrderBy(s => s.Name).Select(s => new CollectionSiteDto(s.Id, s.Code, s.Name)).ToListAsync();
         // Only branches with an SL warehouse can have posted invoices.
@@ -140,7 +140,7 @@ public partial class CollectionService(AppDbContext db, IAttachmentStore store, 
     public async Task<List<CollectionListItemDto>> ListAsync(CollectionUser u, int? siteId, string? status)
     {
         var q = db.Collections.AsQueryable();
-        if (!u.CanManage && !u.CanVerify && !u.CanEncodeRa)
+        if (!u.CanManage && !u.CanVerify && !u.CanEncodeRa && !u.CanView)
             q = q.Where(c => db.UserBranches.Any(b => b.UserId == u.Id && b.SiteId == c.SiteId));
         if (siteId is not null) q = q.Where(c => c.SiteId == siteId);
         if (Enum.TryParse<VerificationStatus>(status, true, out var vs)) q = q.Where(c => c.VerificationStatus == vs);
@@ -871,7 +871,7 @@ public partial class CollectionService(AppDbContext db, IAttachmentStore store, 
     public async Task<List<PdcItemDto>> ListPdcAsync(CollectionUser u, int? siteId, int nearDays)
     {
         var q = db.Collections.Where(c => c.PaymentMode == PaymentMode.PostDatedCheck && c.VerificationStatus != VerificationStatus.Voided);
-        var allSites = u.CanVerify || u.CanManage || u.CanTagPdc || u.CanConfirmPdc;
+        var allSites = u.CanVerify || u.CanManage || u.CanTagPdc || u.CanConfirmPdc || u.CanView;
         if (!allSites)
             q = q.Where(c => db.UserBranches.Any(b => b.UserId == u.Id && b.SiteId == c.SiteId));
         if (siteId is not null) q = q.Where(c => c.SiteId == siteId);
@@ -1208,7 +1208,7 @@ public partial class CollectionService(AppDbContext db, IAttachmentStore store, 
     {
         var siteId = await db.Collections.Where(x => x.Id == id && x.PaymentMode == PaymentMode.PostDatedCheck)
             .Select(x => (int?)x.SiteId).FirstOrDefaultAsync();
-        var allSites = u.CanVerify || u.CanManage || u.CanTagPdc || u.CanConfirmPdc;
+        var allSites = u.CanVerify || u.CanManage || u.CanTagPdc || u.CanConfirmPdc || u.CanView;
         if (siteId is null || (!allSites && !await db.UserBranches.AnyAsync(b => b.UserId == u.Id && b.SiteId == siteId)))
             return (null, "PDC not found.");
         var rows = await db.CollectionHistories.Where(h => h.CollectionId == id).OrderBy(h => h.Id).ToListAsync();

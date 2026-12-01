@@ -66,7 +66,7 @@ const GROUPS: DashboardGroup[] = [
   {
     title: 'Collections',
     cards: [
-      { label: 'Collections', icon: 'pi-wallet', route: '/collections/list', permission: ['collections-encode', 'collections-verify', 'collections-manage'] },
+      { label: 'Collections', icon: 'pi-wallet', route: '/collections/list', permission: ['collections-encode', 'collections-verify', 'collections-manage', 'collections-view'] },
       { label: 'Remittance Advice', icon: 'pi-file-import', route: '/collections/remittance', permission: ['collections-ra-encode', 'collections-verify', 'collections-manage'] },
       { label: 'Verification Queue', icon: 'pi-check-square', route: '/collections/verify', permission: 'collections-verify' },
       { label: 'Bank Statements', icon: 'pi-building-columns', route: '/collections/bank', permission: ['collections-manage', 'collections-verify'] },

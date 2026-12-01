@@ -609,7 +609,7 @@ export class PdcPageComponent implements OnInit, OnDestroy {
   protected readonly sizeOpts = [5, 10, 25, 50].map(n => ({ label: `${n} per page`, value: n }));
   protected readonly legalTargets = ['In-house legal', 'External counsel'];
   /** CNC Verifiers have no collections access, so they can't open the collection page. */
-  protected canOpen = this.auth.isAdmin() || ['collections-encode', 'collections-verify', 'collections-manage'].some(k => this.auth.hasPermission(k));
+  protected canOpen = this.auth.isAdmin() || ['collections-encode', 'collections-verify', 'collections-manage', 'collections-view'].some(k => this.auth.hasPermission(k));
 
   all = signal<PdcItemDto[]>([]);
   loading = signal(true);

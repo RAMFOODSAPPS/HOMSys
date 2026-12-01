@@ -1,19 +1,21 @@
 import { Routes } from '@angular/router';
 
 const ANY = ['collections-encode', 'collections-verify', 'collections-manage'];
+// + the view-only CNC Viewer ("collections-view"): opens saved collections and their files, changes nothing.
+const READ = [...ANY, 'collections-view'];
 
 export const collectionRoutes: Routes = [
   {
     path: '',
     // Custodians encode here; finance opens saved collections here (read-only, plus Verify / Return).
-    data: { permission: ANY },
+    data: { permission: READ },
     loadComponent: () =>
       import('./collection-page/collection-page.component').then(m => m.CollectionPageComponent)
   },
   {
     path: 'list',
-    // Custodians see their branches; finance (verify / manage) sees all.
-    data: { permission: ANY },
+    // Custodians see their branches; finance (verify / manage) and the CNC Viewer see all.
+    data: { permission: READ },
     loadComponent: () =>
       import('./collection-list-page/collection-list-page.component').then(m => m.CollectionListPageComponent)
   },

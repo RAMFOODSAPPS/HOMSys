@@ -2519,6 +2519,13 @@ namespace HOMSys.Infrastructure.Migrations
                             Description = "Budget dashboard: approved annual budget vs TASAFs created / approved / completed per sales group and account chain",
                             Key = "tasaf-dashboard",
                             Name = "TASAF Dashboard"
+                        },
+                        new
+                        {
+                            Id = 32,
+                            Description = "View-only: open every branch's collections and their attached files (CNC Viewer); changes nothing",
+                            Key = "collections-view",
+                            Name = "Collection Viewing"
                         });
                 });
 
@@ -4451,6 +4458,11 @@ namespace HOMSys.Infrastructure.Migrations
                         {
                             RoleId = 1,
                             PermissionId = 31
+                        },
+                        new
+                        {
+                            RoleId = 1,
+                            PermissionId = 32
                         });
                 });
 
