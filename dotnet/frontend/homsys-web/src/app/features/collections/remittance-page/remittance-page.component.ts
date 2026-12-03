@@ -321,7 +321,7 @@ const WIDTHS_KEY = 'ra-line-widths-v1';
                         <td [attr.data-c]="cellState(l.id, 14)" (mouseenter)="hoverCol.set(14)" (click)="pickCell(l.id, 14, $event)">
                           @if (!l.flags.length) { <span class="tone-ok" [pTooltip]="l.exVat ? exVatTip(l) : undefined">Matched@if (l.exVat) { (ex-VAT)}</span> }
                           @for (f of l.flags; track f; let last = $last) {
-                            <span [class]="'tone-' + flagTone(f)" [pTooltip]="flagTip(l, f)">{{ flagLabel(f) }}@if (f === 'RfcDiff') { <span class="rfc-nos">({{ rfcNos(l) }})</span> }</span>@if (!last) { <span class="dim"> · </span> }
+                            <span [class]="'tone-' + flagTone(f)" [pTooltip]="flagTip(l, f)">{{ flagLabel(f, l) }}@if (f === 'RfcDiff') { <span class="rfc-nos">({{ rfcNos(l) }})</span> }</span>@if (!last) { <span class="dim"> · </span> }
                           }
                         </td>
                       </tr>
@@ -846,9 +846,16 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
       { v: 'all' as LineFilter, label: 'All', n: c.lines.length },
     ];
   }
-  /** No flags but "Waiting for RFC": it matches its invoice, so it's applied (its returns wait for their RFC). */
+  /** No flags but the RFC one: it matches its invoice, so it's applied (its returns wait for their RFC). */
   matches(l: RemittanceLineDto) { return l.flags.every(f => SOFT_FLAGS.includes(f)); }
-  flagLabel(f: RemittanceFlag) { return FLAG_LABELS[f] ?? f; }
+  /** The RFC flag says which side is missing (user 2026-12-03): the RFC issued in BMS (posted in A/R) vs the return
+   *  declared in the RA Excel (RFC/BO/RTV deduction). */
+  flagLabel(f: RemittanceFlag, l?: RemittanceLineDto) {
+    if (f !== 'RfcDiff' || !l) return FLAG_LABELS[f] ?? f;
+    const issued = l.systemRfc ?? 0, declared = l.rfcBoRtv;
+    if (issued > declared) return declared ? 'RFC in BMS more than declared in Excel' : 'RFC issued in BMS, not declared in Excel';
+    return issued ? 'Declared in Excel more than the RFC in BMS' : 'Declared in Excel, RFC not issued in BMS';
+  }
   flagTone(f: RemittanceFlag) { return f === 'Fetching' || SOFT_FLAGS.includes(f) ? 'wait' : HARD_FLAGS.includes(f) ? 'hard' : 'fix'; }
   rowTone(l: RemittanceLineDto) { return this.matches(l) ? 'ok' : l.flags.some(f => HARD_FLAGS.includes(f)) ? 'hard' : 'fix'; }
   custDiff(l: RemittanceLineDto) { return !!l.systemCustKey && l.systemCustKey !== l.custKey; }
@@ -902,7 +909,7 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
     if (f === 'VatExcluded' && l.systemTotal !== null)
       return `RA ${this.money(l.gross)} = invoice ${this.money(l.systemTotal)} without its 12% VAT — short ${this.money(l.systemTotal - l.gross)}`;
     if (f === 'RfcDiff')
-      return `The RA deducts RFC/BO/RTV ${this.money(l.rfcBoRtv)}; RFCs posted in BMS: `
+      return `Declared in the Excel (RFC/BO/RTV): ${this.money(-l.rfcBoRtv)}; RFCs issued in BMS (A/R): `
         + (l.rfcs?.length ? `${l.rfcs.length} RFC${l.rfcs.length === 1 ? '' : 's'}, total ` : '') + this.money(-(l.systemRfc ?? 0))
         + (l.rfcs?.length ? ' — ' + l.rfcs.map(x => `${x.rfcNo ? 'RFC ' + x.rfcNo : 'RFC (no. not synced yet)'}${x.rfcDate ? ' ' + this.shortDate(x.rfcDate) : ''} ${this.money(-x.amount)}`).join(', ') : '')
         + ' — the line is applied, but its OR stays out of HOMS A/R until each return is linked to its RFC: posted in HOMS and'
@@ -934,7 +941,7 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
       l.rowNo, l.docNo || null, l.birSeries, l.siteCode ?? l.whseNo, l.custKey, l.systemCustKey, l.systemCustName, this.fullDate(l.docDate), this.fullDate(l.systemDocDate),
       l.gross, l.systemTotal, this.neg(l.cewt), this.neg(l.rfcBoRtv), this.neg(l.other), this.neg(this.dedTotal(l)), l.net, this.variance(l),
       l.systemTotal === null ? null : this.rfcAr(l), this.otherReceipts(l), l.openBalance, this.overBy(l),
-      l.flags.length ? l.flags.map(f => this.flagLabel(f)).join(' · ') : l.exVat ? 'Matched (ex-VAT)' : 'Matched',
+      l.flags.length ? l.flags.map(f => this.flagLabel(f, l)).join(' · ') : l.exVat ? 'Matched (ex-VAT)' : 'Matched',
       (l.rfcs ?? []).map(x => `${x.rfcNo || '(no. not synced)'} (${x.rfcDate ? this.shortDate(x.rfcDate) + ', ' : ''}${this.money(-x.amount)})`).join(', '),
       l.appliedElsewhere ?? '',
       l.deductions.length ? this.dedTip(l) : '',

@@ -183,7 +183,7 @@ export type RemittanceFlag = 'Fetching' | 'NotFound' | 'GrossDiff' | 'VatExclude
   | 'BirNotFound' | 'BirAmbiguous';
 export const FLAG_LABELS: Record<RemittanceFlag, string> = {
   Fetching: 'Fetching from HO', NotFound: 'Not found in BMS', GrossDiff: 'Gross differs', VatExcluded: 'VAT excluded?', CustDiff: 'Customer differs',
-  DateDiff: 'Date differs', RfcDiff: 'Waiting for RFC', OverBalance: 'Over balance', NetMismatch: 'Net ≠ gross − deductions', Duplicate: 'Listed twice',
+  DateDiff: 'Date differs', RfcDiff: 'RFC in BMS ≠ Excel', OverBalance: 'Over balance', NetMismatch: 'Net ≠ gross − deductions', Duplicate: 'Listed twice',
   BirNotFound: 'BIR series not found', BirAmbiguous: 'BIR series: several invoices',
 };
 
