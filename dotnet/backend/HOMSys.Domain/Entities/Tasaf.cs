@@ -80,6 +80,8 @@ public class Tasaf
     public List<TasafTpar> Tpars { get; set; } = [];
     /// <summary>Post evaluation (once Completed); its approval closes the TASAF.</summary>
     public TasafPostEval? PostEval { get; set; }
+    /// <summary>BMS deals (dealcodes) made from it once Approved; see TasafDeal.</summary>
+    public List<TasafDeal> Deals { get; set; } = [];
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public string CreatedBy { get; set; } = string.Empty;
@@ -267,6 +269,8 @@ public class TasafProduct
     public decimal? LspComputed { get; set; }
     /// <summary>PromotedVolCs × LspPerCase.</summary>
     public decimal PromotedValue { get; set; }
+    /// <summary>Discount % for the BMS deal when the Mode of Payment is Invoice Deduction (e.g. 5.00 = 5%); null otherwise.</summary>
+    public decimal? DiscPct { get; set; }
 }
 
 /// <summary>Cost Details row.</summary>

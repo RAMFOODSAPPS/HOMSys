@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
-import { SaveTasafDto, TasafDecision, TasafDto, TasafFormOptions, TasafListItem, TasafProductLookup, TasafSkuPrice } from '../models/tasaf.model';
+import { SaveTasafDto, TasafDecision, TasafDto, TasafFormOptions, TasafListItem, TasafProductLookup, TasafSkuPrice, TasafDealUsageView } from '../models/tasaf.model';
 import { ApiResponse } from '../models/auth.model';
 
 export interface TasafCustomerSuggestion { custKey: string; cusName: string; }
@@ -30,6 +30,8 @@ export class TasafService {
 
   getAll()            { return this.http.get<ApiResponse<TasafListItem[]>>(this.base); }
   getById(id: number) { return this.http.get<ApiResponse<TasafDto>>(`${this.base}/${id}`); }
+  /** BMS deals + promoted / used CS per SKU + the invoices that used them. */
+  dealUsage(id: number) { return this.http.get<ApiResponse<TasafDealUsageView>>(`${environment.apiUrl}/tasaf-deals/by-tasaf/${id}`); }
   /** Print / PDF: the TASAF as an HTML document (server TasafEmailRenderer) + its company logo (data: URI or null). */
   document(id: number) { return this.http.get<ApiResponse<{ html: string; logo: string | null }>>(`${this.base}/${id}/document`); }
   create(dto: SaveTasafDto)             { return this.http.post<ApiResponse<TasafDto>>(this.base, dto); }

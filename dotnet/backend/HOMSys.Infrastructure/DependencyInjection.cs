@@ -85,6 +85,8 @@ public static class DependencyInjection
         services.AddScoped<HOMSys.Infrastructure.Data.TasafDashboardService>();
         services.AddScoped<HOMSys.Infrastructure.Data.TasafPostEvalService>();
         services.AddScoped<HOMSys.Application.Interfaces.ITasafPostEvalStarter>(sp => sp.GetRequiredService<HOMSys.Infrastructure.Data.TasafPostEvalService>());
+        services.AddScoped<HOMSys.Infrastructure.Data.TasafDealService>();
+        services.AddScoped<HOMSys.Application.Interfaces.ITasafDealSync>(sp => sp.GetRequiredService<HOMSys.Infrastructure.Data.TasafDealService>());
 
         // Collection receipt soft copies: Azure Blob when configured (production), else a local
         // folder for dev/test. Production MUST set Attachments:BlobConnectionString — App Service

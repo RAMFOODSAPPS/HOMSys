@@ -16,6 +16,7 @@ public class TasafService(
     IUserRepository users,
     NotificationService notifications,
     ITasafPostEvalStarter postEvals,
+    ITasafDealSync deals,
     IHttpContextAccessor http)
 {
     public const string NotFound = "TASAF not found.";
@@ -404,7 +405,10 @@ public class TasafService(
     /// <summary>"Complete" by hand (user decision 2026-11-24): the proponent or an Admin, on an Approved TASAF with at
     /// least one TPAR whose TPARs don't (yet) reach the approved amount. Reaching it completes it automatically.</summary>
     private bool CanComplete(Tasaf t) =>
-        t.Status == TasafStatus.Approved && ApprovedTpars(t) > 0 && PendingTpars(t) == 0 && (IsAdmin || t.ProponentUserId == CurrentUserId);
+        t.Status == TasafStatus.Approved && (ApprovedTpars(t) > 0 || HasBmsDeal(t)) && PendingTpars(t) == 0
+        && (IsAdmin || t.ProponentUserId == CurrentUserId);
+    /// <summary>A TASAF whose deal BMS applies (free goods / discount) can be completed without a TPAR.</summary>
+    private static bool HasBmsDeal(Tasaf t) => t.Deals.Any(d => d.Kind != TasafDealKind.NotReflected);
     /// <summary>Admin: Completed → Approved, e.g. to fix a TPAR.</summary>
     private bool CanReopen(Tasaf t) => IsAdmin && t.Status == TasafStatus.Completed;
 
@@ -703,6 +707,7 @@ public class TasafService(
                     await notifications.SendAsync([t.ProponentUserId, .. signed], "TASAF approved",
                         $"{head} is fully approved (final sign-off by {myName}, {step.RoleCode}): \"{comment}\".", "/tasafs", "tasaf", t.Id, emailRef: t.RefNo);
                     await NotifyTparEncodersAsync(t, head);
+                    await deals.SyncAsync(t.Id, "approved");
                 }
                 break;
 
@@ -774,6 +779,7 @@ public class TasafService(
         t.UpdatedBy             = CurrentUser;
         t.Actions.Add(NewAction("Reverted", from, t.Status, role, comment, me));
         await repo.UpdateAsync(t);
+        await deals.SyncAsync(t.Id, "reverted");
 
         var who = byProponent ? $"{t.ProponentName} (proponent)" : "an Admin";
         var notify = byProponent ? new List<int?> { waiting } : [t.ProponentUserId, waiting];
@@ -794,7 +800,7 @@ public class TasafService(
         if (t is null) return (null, NotFound);
         if (!CanComplete(t)) return (null,
             t.Status != TasafStatus.Approved ? $"Only an Approved TASAF can be completed (this one is {t.Status})."
-            : ApprovedTpars(t) == 0 ? "It needs at least one Approved TPAR (TPAR page) before it can be completed."
+            : ApprovedTpars(t) == 0 && !HasBmsDeal(t) ? "It needs at least one Approved TPAR (TPAR page) before it can be completed."
             : PendingTpars(t) > 0 ? $"{PendingTpars(t)} TPAR(s) are still Draft / Submitted — approve or cancel them first."
             : "Only the proponent or an Admin can complete this TASAF.");
         var (comment, error) = Reason(dto, "completing");
@@ -809,6 +815,7 @@ public class TasafService(
         t.Actions.Add(NewAction("Completed", TasafStatus.Approved, t.Status, byProponent ? "Proponent" : "Admin",
             $"{comment} (unused balance {balance.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("en-US"))})", me));
         await repo.UpdateAsync(t);
+        await deals.SyncAsync(t.Id, "completed");
         // The Draft post evaluation is created now; its message tells the proponent (fallback: the plain notice).
         var started = false;
         try { started = await postEvals.StartAsync(t.Id, byProponent ? "marked Completed by you" : $"marked Completed by {me} (Admin): {comment}"); }
@@ -836,6 +843,7 @@ public class TasafService(
         t.UpdatedBy = CurrentUser;
         t.Actions.Add(NewAction("Reopened", TasafStatus.Completed, t.Status, "Admin", comment, me));
         await repo.UpdateAsync(t);
+        await deals.SyncAsync(t.Id, "reopened");
         await notifications.SendAsync([t.ProponentUserId], "TASAF reopened",
             $"{t.RefNo} — {t.Title} was reopened (Completed → Approved) by {me} (Admin): {comment}", "/tasafs", "tasaf", t.Id, emailRef: t.RefNo);
         return (Map((await repo.GetByIdAsync(id))!), null);
@@ -877,6 +885,7 @@ public class TasafService(
         t.Actions.Add(NewAction("Cancelled", from, t.Status, byProponent ? "KAM" : "Admin", comment,
             byProponent ? t.ProponentName : await MyNameAsync()));
         await repo.UpdateAsync(t);
+        await deals.SyncAsync(t.Id, "cancelled");
 
         await notifications.SendAsync([byProponent ? null : t.ProponentUserId, waiting, .. signed], "TASAF cancelled",
             $"{t.RefNo ?? "(draft)"} — {t.Title} was cancelled by {(byProponent ? t.ProponentName : "an Admin")}: {comment}",
@@ -923,6 +932,12 @@ public class TasafService(
             .Select(p => p.LineNo).ToList();
         if (badRows.Count > 0)
             m.Add($"Participating Products row {string.Join(", ", badRows)} (ProdNo, SKU, P3 Mo Avg, Promoted Vol, LSP / Case)");
+        // Invoice Deduction = a % discount deal in BMS: every listed SKU needs its Discount %.
+        if (t.PayInvDeductionAp + t.PayInvDeductionSalesman > 0)
+        {
+            var noPct = t.Products.OrderBy(p => p.LineNo).Where(p => p.DiscPct is null or <= 0).Select(p => p.LineNo).ToList();
+            if (noPct.Count > 0) m.Add($"Discount % on Participating Products row {string.Join(", ", noPct)} (Invoice Deduction)");
+        }
         if (t.Costs.Count == 0 || t.TotalCost <= 0) m.Add("Cost Details");
         else if (t.Costs.Any(c => c.CostTypeId is null)) m.Add("a description on every cost line");
         return m;
@@ -1190,8 +1205,9 @@ public class TasafService(
             dto.PayFreeGoodsAp, dto.PayFreeGoodsSalesman, dto.PayOffInvoiceAp, dto.PayOffInvoiceSalesman };
         if (amounts.Any(a => a is < 0)
             || dto.Costs.Any(c => c.Amount < 0)
-            || dto.Products.Any(p => p.P3MoAvgCs < 0 || p.SplyCs < 0 || p.PromotedVolCs < 0 || p.LspPerCase < 0))
+            || dto.Products.Any(p => p.P3MoAvgCs < 0 || p.SplyCs < 0 || p.PromotedVolCs < 0 || p.LspPerCase < 0 || p.DiscPct < 0))
             return "Amounts and volumes cannot be negative.";
+        if (dto.Products.Any(p => p.DiscPct > 100)) return "Discount % cannot be more than 100.";
 
         // Header
         t.Title             = dto.Title;
@@ -1276,7 +1292,8 @@ public class TasafService(
                 IncrVolCs     = p.IncrVolCs,
                 LspPerCase    = p.LspPerCase,
                 LspComputed   = null, // set below from the picked stores
-                PromotedValue = Math.Round(p.PromotedVolCs * p.LspPerCase, 2)
+                PromotedValue = Math.Round(p.PromotedVolCs * p.LspPerCase, 2),
+                DiscPct       = p.DiscPct is > 0 ? Math.Round(p.DiscPct.Value, 2) : null
             });
 
         // LSP the picked stores actually have (one price) — kept so approvers see an overridden LSP.
@@ -1399,8 +1416,12 @@ public class TasafService(
             {
                 CProdNo = p.CProdNo, Sku = p.Sku, P3MoAvgCs = p.P3MoAvgCs, SplyCs = p.SplyCs,
                 PromotedVolCs = p.PromotedVolCs, IncrVolCs = p.IncrVolCs, LspPerCase = p.LspPerCase, LspComputed = p.LspComputed,
-                PromotedValue = p.PromotedValue
+                PromotedValue = p.PromotedValue, DiscPct = p.DiscPct
             }).ToList(),
+            Deals = t.Deals.OrderBy(d => d.DealCode).Select(TasafDealDto.From).ToList(),
+            DealCode = t.Deals.Count == 0 ? null
+                : string.Join(", ", (t.Deals.Any(d => d.StoppedAt is null) ? t.Deals.Where(d => d.StoppedAt is null) : t.Deals)
+                    .OrderBy(d => d.DealCode).Select(d => d.DealCode)),
             Costs = t.Costs.OrderBy(c => c.LineNo).Select(c => new TasafCostDto
             {
                 CostTypeId = c.CostTypeId, CostTypeName = c.CostType?.Name, Amount = c.Amount, Remarks = c.Remarks

@@ -29,6 +29,8 @@ public class TasafProductDto
     /// </summary>
     public decimal? LspComputed { get; set; }
     public decimal PromotedValue { get; set; }
+    /// <summary>Discount % of the BMS deal (Mode of Payment = Invoice Deduction only).</summary>
+    public decimal? DiscPct { get; set; }
 }
 
 /// <summary>POST tasafs/product-prices: price these SKUs for these stores.</summary>
@@ -159,6 +161,10 @@ public class TasafDto : SaveTasafDto
     public bool CanCancel { get; set; }
     /// <summary>Its TPAR Nos., comma-separated (null when none) — entered on the TPAR page, never part of the form save.</summary>
     public string? TparNo { get; set; }
+    /// <summary>BMS deals made at approval (TasafDeal): dealcode, kind, publish status. Read-only.</summary>
+    public List<TasafDealDto> Deals { get; set; } = [];
+    /// <summary>The live deals' dealcodes, comma-separated (null when none) — shown in the form header.</summary>
+    public string? DealCode { get; set; }
     /// <summary>TPARs entered against it (TPAR page), read-only here.</summary>
     public List<TparDto> Tpars { get; set; } = [];
     /// <summary>Post evaluation (once Completed): Promo / Activity, its status (null = not started) and the red flag.</summary>

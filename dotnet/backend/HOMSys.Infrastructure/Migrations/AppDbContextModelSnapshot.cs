@@ -7634,6 +7634,229 @@ namespace HOMSys.Infrastructure.Migrations
                     b.ToTable("TasafCustomers");
                 });
 
+            modelBuilder.Entity("HOMSys.Domain.Entities.TasafDeal", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DealCode")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("DiscPct")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("decimal(7,2)");
+
+                    b.Property<int>("DlType")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Error")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PublishedFiles")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("PublishedRevision")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Reflected")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("StopReason")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("StoppedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TasafId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ZipStem")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DealCode")
+                        .IsUnique();
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("TasafId");
+
+                    b.ToTable("TasafDeals");
+                });
+
+            modelBuilder.Entity("HOMSys.Domain.Entities.TasafDealNumbering", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NextDealCode")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NextZipSeq")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("TasafDealNumberings");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            NextDealCode = 900001,
+                            NextZipSeq = 1
+                        });
+                });
+
+            modelBuilder.Entity("HOMSys.Domain.Entities.TasafDealProduct", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CProdNo")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<int>("DealId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("QuotaCs")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Sku")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DealId", "CProdNo")
+                        .IsUnique();
+
+                    b.ToTable("TasafDealProducts");
+                });
+
+            modelBuilder.Entity("HOMSys.Domain.Entities.TasafDealUsage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Branch")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("CProdNo")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("CustKey")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("DealCode")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DealId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("DiscAmt")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("DocNo")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("FgQty")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<DateOnly?>("InvDate")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("InvNo")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("QtyCs")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("QtyPc")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("ReportedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("ReturnedCs")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateOnly?>("UsedOn")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DealCode");
+
+                    b.HasIndex("DealId");
+
+                    b.HasIndex("Branch", "DocNo", "DealCode", "CProdNo")
+                        .IsUnique();
+
+                    b.ToTable("TasafDealUsages");
+                });
+
             modelBuilder.Entity("HOMSys.Domain.Entities.TasafListingFeeLine", b =>
                 {
                     b.Property<int>("Id")
@@ -8210,6 +8433,10 @@ namespace HOMSys.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
+
+                    b.Property<decimal?>("DiscPct")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("decimal(7,2)");
 
                     b.Property<decimal>("IncrVolCs")
                         .HasPrecision(18, 2)
@@ -10154,6 +10381,35 @@ namespace HOMSys.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("HOMSys.Domain.Entities.TasafDeal", b =>
+                {
+                    b.HasOne("HOMSys.Domain.Entities.Tasaf", "Tasaf")
+                        .WithMany("Deals")
+                        .HasForeignKey("TasafId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Tasaf");
+                });
+
+            modelBuilder.Entity("HOMSys.Domain.Entities.TasafDealProduct", b =>
+                {
+                    b.HasOne("HOMSys.Domain.Entities.TasafDeal", null)
+                        .WithMany("Products")
+                        .HasForeignKey("DealId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HOMSys.Domain.Entities.TasafDealUsage", b =>
+                {
+                    b.HasOne("HOMSys.Domain.Entities.TasafDeal", null)
+                        .WithMany("Usage")
+                        .HasForeignKey("DealId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("HOMSys.Domain.Entities.TasafListingFeeLine", b =>
                 {
                     b.HasOne("HOMSys.Domain.Entities.TasafWorksheet", null)
@@ -10479,6 +10735,8 @@ namespace HOMSys.Infrastructure.Migrations
 
                     b.Navigation("Customers");
 
+                    b.Navigation("Deals");
+
                     b.Navigation("PostEval");
 
                     b.Navigation("ProductCategories");
@@ -10492,6 +10750,13 @@ namespace HOMSys.Infrastructure.Migrations
                     b.Navigation("Tpars");
 
                     b.Navigation("Worksheets");
+                });
+
+            modelBuilder.Entity("HOMSys.Domain.Entities.TasafDeal", b =>
+                {
+                    b.Navigation("Products");
+
+                    b.Navigation("Usage");
                 });
 
             modelBuilder.Entity("HOMSys.Domain.Entities.TasafPostEval", b =>

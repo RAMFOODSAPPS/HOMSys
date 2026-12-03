@@ -49,6 +49,7 @@ public static class TasafEmailRenderer
         sb.Append(Grid(3, [
             ("Title", d.Title), ("TPAR No.", d.TparNo ?? "—"), ("Status", d.Status),
             ("Proponent", d.ProponentName), ("Document No.", d.RefNo ?? "—"), ("Date Created", Manila(d.CreatedAt)),
+            .. (d.DealCode is null ? Array.Empty<(string, string)>() : [("Deal Code", d.DealCode)]),
         ]));
 
         // Details

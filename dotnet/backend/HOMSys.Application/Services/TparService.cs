@@ -20,6 +20,7 @@ public class TparService(
     IUserRepository users,
     NotificationService notifications,
     ITasafPostEvalStarter postEvals,
+    ITasafDealSync deals,
     IHttpContextAccessor http)
 {
     public const string NotFound = "TPAR not found.";
@@ -141,6 +142,8 @@ public class TparService(
         });
         // Completed: the Draft post evaluation is created now and its message tells the proponent (fallback below).
         var started = false;
+        if (result.error is null && tasaf is not null && completed)
+            await deals.SyncAsync(tasaf.Id, "completed by TPARs");
         if (result.error is null && tasaf is not null && completed)
             try { started = await postEvals.StartAsync(tasaf.Id, $"its approved TPARs reach the approved amount; last TPAR approved by {approver}"); }
             catch (Exception) { /* the TPAR approval is saved; fall back to the plain notice */ }

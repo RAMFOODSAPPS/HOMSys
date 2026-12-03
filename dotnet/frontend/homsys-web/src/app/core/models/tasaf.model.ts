@@ -24,6 +24,34 @@ export interface TasafProduct {
   /** Server-computed price of the picked stores (read-only); null = none picked / mixed prices. */
   lspComputed?: number | null;
   promotedValue: number;
+  /** Discount % of the BMS deal — only when the Mode of Payment is Invoice Deduction. */
+  discPct?: number | null;
+}
+
+/** A BMS deal (dealcode) made from the Approved TASAF; the watcher uploads its DL zip to every branch. */
+export interface TasafDeal {
+  id: number;
+  dealCode: number;
+  kind: 'FreeGoods' | 'Discount' | 'NotReflected';
+  dlType: number;
+  discPct: number | null;
+  reflected: boolean;
+  startDate: string;
+  endDate: string;
+  stopped: boolean;
+  stopReason: string;
+  /** Queued / Published / Failed (latest revision). */
+  status: string;
+  error: string;
+  publishedAt: string | null;
+  publishedFiles: string;
+}
+
+export interface TasafDealUsageView {
+  deals: TasafDeal[];
+  skus: { dealCode: number; cProdNo: string; sku: string; quotaCs: number; usedCs: number; returnedCs: number; remainingCs: number }[];
+  invoices: { branch: string; dealCode: number; docNo: number; invNo: number | null; invDate: string | null; custKey: string;
+              cProdNo: string; qtyCs: number; qtyPc: number; returnedCs: number; discAmt: number; fgQty: number; usedOn: string | null }[];
 }
 
 /** LSP / case of one SKU for the picked stores, grouped by price (POST tasafs/product-prices). */
@@ -122,6 +150,10 @@ export interface TasafDto extends SaveTasafDto {
   canCancel: boolean;
   /** Its TPAR Nos., comma-separated (null when none) — entered on the TPAR page. */
   tparNo: string | null;
+  /** BMS deals made at approval (read-only). */
+  deals: TasafDeal[];
+  /** Live dealcodes, comma-separated (null when none) — form header. */
+  dealCode: string | null;
   /** TPARs entered against it on the TPAR page — read-only on the TASAF. */
   tpars: Tpar[];
   /** Post evaluation (once Completed): kind, status (null = not started), actual cost and the over-budget flag. */

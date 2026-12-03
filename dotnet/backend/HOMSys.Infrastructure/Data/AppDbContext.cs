@@ -122,6 +122,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<TasafApprovalStep> TasafApprovalSteps => Set<TasafApprovalStep>();
     public DbSet<Tasaf> Tasafs => Set<Tasaf>();
     public DbSet<TasafNumbering> TasafNumberings => Set<TasafNumbering>();
+    public DbSet<TasafDeal> TasafDeals => Set<TasafDeal>();
+    public DbSet<TasafDealProduct> TasafDealProducts => Set<TasafDealProduct>();
+    public DbSet<TasafDealUsage> TasafDealUsages => Set<TasafDealUsage>();
+    public DbSet<TasafDealNumbering> TasafDealNumberings => Set<TasafDealNumbering>();
     public DbSet<TasafBranch> TasafBranches => Set<TasafBranch>();
     public DbSet<TasafCustomer> TasafCustomers => Set<TasafCustomer>();
     public DbSet<TasafProduct> TasafProducts => Set<TasafProduct>();

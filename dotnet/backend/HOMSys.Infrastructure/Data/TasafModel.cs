@@ -75,6 +75,54 @@ internal static class TasafModel
         Seed(mb);
     }
 
+    /// <summary>BMS deals made from Approved TASAFs (TasafDeal).</summary>
+    private static void ConfigureDeals(ModelBuilder mb)
+    {
+        mb.Entity<TasafDealNumbering>(e =>
+        {
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.HasData(new TasafDealNumbering { Id = 1, NextDealCode = 900001, NextZipSeq = 1 });
+        });
+
+        mb.Entity<TasafDeal>(e =>
+        {
+            e.HasIndex(x => x.DealCode).IsUnique();
+            e.HasIndex(x => x.TasafId);
+            e.HasIndex(x => x.Status);
+            e.Property(x => x.Kind).HasMaxLength(20).IsRequired();
+            e.Property(x => x.DiscPct).HasPrecision(7, 2);
+            e.Property(x => x.StopReason).HasMaxLength(200);
+            e.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            e.Property(x => x.Error).HasMaxLength(1000);
+            e.Property(x => x.PublishedFiles).HasMaxLength(2000);
+            e.Property(x => x.ZipStem).HasMaxLength(3);
+            e.HasMany(x => x.Products).WithOne().HasForeignKey(x => x.DealId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Usage).WithOne().HasForeignKey(x => x.DealId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        mb.Entity<TasafDealProduct>(e =>
+        {
+            e.Property(x => x.CProdNo).HasMaxLength(10).IsRequired();
+            e.Property(x => x.Sku).HasMaxLength(100);
+            e.Property(x => x.QuotaCs).HasPrecision(18, 2);
+            e.HasIndex(x => new { x.DealId, x.CProdNo }).IsUnique();
+        });
+
+        mb.Entity<TasafDealUsage>(e =>
+        {
+            e.Property(x => x.Branch).HasMaxLength(20).IsRequired();
+            e.Property(x => x.CProdNo).HasMaxLength(10).IsRequired();
+            e.Property(x => x.CustKey).HasMaxLength(20);
+            e.Property(x => x.QtyCs).HasPrecision(18, 2);
+            e.Property(x => x.QtyPc).HasPrecision(18, 2);
+            e.Property(x => x.ReturnedCs).HasPrecision(18, 2);
+            e.Property(x => x.DiscAmt).HasPrecision(18, 2);
+            e.Property(x => x.FgQty).HasPrecision(18, 4);
+            e.HasIndex(x => new { x.Branch, x.DocNo, x.DealCode, x.CProdNo }).IsUnique();
+            e.HasIndex(x => x.DealCode);
+        });
+    }
+
     private static void ConfigureDocument(ModelBuilder mb)
     {
         // TASAF Setup › Numbering — single row.
@@ -125,6 +173,7 @@ internal static class TasafModel
             e.HasMany(x => x.Costs).WithOne().HasForeignKey(x => x.TasafId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Actions).WithOne().HasForeignKey(x => x.TasafId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Tpars).WithOne(p => p.Tasaf).HasForeignKey(p => p.TasafId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Deals).WithOne(d => d.Tasaf).HasForeignKey(d => d.TasafId).OnDelete(DeleteBehavior.Cascade);
 
             e.HasMany(x => x.Steps).WithOne().HasForeignKey(x => x.TasafId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => x.CurrentApproverUserId);
@@ -352,7 +401,10 @@ internal static class TasafModel
             e.Property(x => x.LspPerCase).HasPrecision(18, 2);
             e.Property(x => x.LspComputed).HasPrecision(18, 2);
             e.Property(x => x.PromotedValue).HasPrecision(18, 2);
+            e.Property(x => x.DiscPct).HasPrecision(7, 2);
         });
+
+        ConfigureDeals(mb);
 
         mb.Entity<TasafCost>(e =>
         {

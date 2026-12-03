@@ -1,5 +1,5 @@
 import { Component, computed, effect, inject, OnDestroy, OnInit, signal } from '@angular/core';
-import { DatePipe, DecimalPipe, PercentPipe } from '@angular/common';
+import { DatePipe, DecimalPipe, PercentPipe, UpperCasePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NavigationEnd, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -32,8 +32,7 @@ import { buildTasafPdf } from './tasaf-pdf';
 import { TasafWorksheetService } from '../../../core/services/tasaf-worksheet.service';
 import { TasafWorksheetListItem, TasafWorksheetType } from '../../../core/models/tasaf-worksheet.model';
 import {
-  SaveTasafDto, TASAF_STATUS_SEVERITY, utc, parseIsoDate, programDuration, toIsoDate, TasafBranch, TasafDialogAction, TasafDto, TasafFormOptions, TasafCustomerRef, TasafOption, TasafProduct, TasafSkuPrice
-} from '../../../core/models/tasaf.model';
+  SaveTasafDto, TASAF_STATUS_SEVERITY, utc, parseIsoDate, programDuration, toIsoDate, TasafBranch, TasafDialogAction, TasafDto, TasafFormOptions, TasafCustomerRef, TasafOption, TasafProduct, TasafSkuPrice, TasafDeal, TasafDealUsageView } from '../../../core/models/tasaf.model';
 
 type PayKey = 'payInvDeductionAp' | 'payInvDeductionSalesman' | 'payCheckAp' | 'payCheckSalesman'
   | 'payFreeGoodsAp' | 'payFreeGoodsSalesman' | 'payOffInvoiceAp' | 'payOffInvoiceSalesman';
@@ -72,7 +71,7 @@ function blankProduct(): TasafProduct {
   standalone: true,
   providers: [MessageService, ConfirmationService],
   imports: [
-    FormsModule, DatePipe, DecimalPipe, PercentPipe, InputTextModule, InputNumberModule, SelectModule,
+    FormsModule, DatePipe, DecimalPipe, PercentPipe, UpperCasePipe, InputTextModule, InputNumberModule, SelectModule,
     MultiSelectModule, AutoCompleteModule, TextareaModule, ButtonModule, TagModule, MessageModule,
     ToastModule, TooltipModule, ConfirmDialogModule, DialogModule, DatePickerModule, FormDesignerComponent, ResizableColumnsDirective
   ],
@@ -94,6 +93,12 @@ function blankProduct(): TasafProduct {
           @else { <strong class="ref-preview">assigned on save</strong> }
           <span>Date</span><strong>{{ current() ? (utc(current()!.createdAt) | date:'dd MMM yyyy h:mm a') : 'today' }}</strong>
           <span>Status</span><p-tag [value]="current()?.status ?? 'New'" [severity]="severity()" />
+          @if (current()?.dealCode; as dc) {
+            <span>Deal Code</span>
+            <strong class="deal-code" [pTooltip]="dealTip()">{{ dc }}
+              @if (dealState(); as st) { <small class="deal-state" [class.warn]="st.warn">{{ st.text }}</small> }
+            </strong>
+          }
         </div>
       </div>
 
@@ -372,7 +377,9 @@ function blankProduct(): TasafProduct {
                   <th class="num">P3 Mo Avg (Cs) <span class="req">*</span></th>
                   <th class="num" pTooltip="Sales of the SKU in the same period last year, for the planned promo duration">SPLY (Cs)</th>
                   <th class="num">Promoted Vol (Cs) <span class="req">*</span></th><th class="num">Incr Vol (Cs) <span class="req">*</span></th>
-                  <th class="num">LSP / Case <span class="req">*</span></th><th class="num">Promoted Value</th><th></th>
+                  <th class="num">LSP / Case <span class="req">*</span></th><th class="num">Promoted Value</th>
+                  @if (isDiscountDeal()) { <th class="num" pTooltip="Discount % BMS gives on this SKU (Invoice Deduction); applied only while the Promoted Vol is not used up">Disc % <span class="req">*</span></th> }
+                  <th></th>
                 </tr></thead>
                 <tbody>
                   @for (p of m.products; track $index; let i = $index) {
@@ -406,6 +413,9 @@ function blankProduct(): TasafProduct {
                         }
                       </td>
                       <td class="num">{{ (p.promotedVolCs || 0) * (p.lspPerCase || 0) | number:'1.2-2' }}</td>
+                      @if (isDiscountDeal()) {
+                        <td><p-inputNumber [(ngModel)]="p.discPct" [minFractionDigits]="0" [maxFractionDigits]="2" [min]="0" [max]="100" suffix="%" inputStyleClass="numin" [disabled]="readonly()" /></td>
+                      }
                       <td>@if (!readonly()) { <p-button icon="pi pi-trash" [text]="true" severity="danger" size="small" (onClick)="m.products.splice(i, 1)" /> }</td>
                     </tr>
                   }
@@ -669,6 +679,60 @@ function blankProduct(): TasafProduct {
               @if (t.status === 'Approved') {, or when the proponent / an Admin clicks Complete}.</small>
           </section>
         }
+        <!-- ── BMS deal (dealcode made at approval; DL zip to every branch; usage from BMS Process) ── -->
+        @if (t.deals.length) {
+          <section class="card">
+            <div class="sec-head">
+              <h3>BMS Deal</h3>
+              <span><p-button label="Refresh" icon="pi pi-refresh" size="small" [text]="true" (onClick)="loadDealUsage(t.id)" /></span>
+            </div>
+            <table class="tpar-tbl">
+              <thead><tr><th>Deal Code</th><th>Type</th><th>Dates</th><th>Branches</th><th>Status</th></tr></thead>
+              <tbody>
+                @for (d of t.deals; track d.id) {
+                  <tr [class.muted]="d.stopped">
+                    <td><strong>{{ d.dealCode }}</strong></td>
+                    <td>{{ dealKindLabel(d) }}</td>
+                    <td>{{ d.startDate | date:'dd MMM yyyy' }} – {{ d.endDate | date:'dd MMM yyyy' }}</td>
+                    <td>@if (d.status === 'Published') { sent to every branch {{ utc(d.publishedAt!) | date:'dd MMM h:mm a' }} }
+                        @else if (d.status === 'Failed') { <span class="warn-text" [pTooltip]="d.error">upload failed — retrying</span> }
+                        @else { waiting to be sent }</td>
+                    <td>{{ d.stopped ? 'Stopped' : 'Active' }}@if (d.stopped && d.stopReason) { <small class="muted"> · {{ d.stopReason }}</small> }</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            @if (dealUsage(); as u) {
+              @if (u.skus.length) {
+                <table class="tpar-tbl mt-2">
+                  <thead><tr><th>Deal</th><th>ProdNo</th><th>SKU</th><th class="num">Promoted (Cs)</th><th class="num" pTooltip="Net of cases returned by RFC">Used (Cs)</th><th class="num">Returned (Cs)</th><th class="num">Remaining (Cs)</th></tr></thead>
+                  <tbody>
+                    @for (s of u.skus; track s.dealCode + s.cProdNo) {
+                      <tr><td>{{ s.dealCode }}</td><td>{{ s.cProdNo }}</td><td>{{ s.sku }}</td><td class="num">{{ s.quotaCs | number:'1.0-2' }}</td>
+                        <td class="num">{{ s.usedCs | number:'1.0-2' }}</td><td class="num">{{ s.returnedCs ? (s.returnedCs | number:'1.0-2') : '—' }}</td><td class="num" [class.warn-text]="s.remainingCs <= 0">{{ s.remainingCs | number:'1.0-2' }}</td></tr>
+                    }
+                  </tbody>
+                </table>
+              }
+              <h4 class="deal-sub">Invoices that used it ({{ u.invoices.length }})</h4>
+              @if (u.invoices.length) {
+                <table class="tpar-tbl">
+                  <thead><tr><th>Branch</th><th>S.O. No.</th><th>Invoice No.</th><th>Invoice Date</th><th>Cust Key</th><th>ProdNo</th>
+                    <th class="num">Cs</th><th class="num">Pcs</th><th class="num">RFC (Cs)</th><th class="num">Discount</th><th class="num">Free goods</th></tr></thead>
+                  <tbody>
+                    @for (i of u.invoices; track i.branch + i.docNo + i.cProdNo + i.dealCode) {
+                      <tr><td>{{ i.branch | uppercase }}</td><td>{{ i.docNo }}</td><td>{{ i.invNo ?? '—' }}</td><td>{{ i.invDate ? (i.invDate | date:'dd MMM yyyy') : '—' }}</td>
+                        <td>{{ i.custKey }}</td><td>{{ i.cProdNo }}</td><td class="num">{{ i.qtyCs | number:'1.0-2' }}</td><td class="num">{{ i.qtyPc | number:'1.0-0' }}</td><td class="num">{{ i.returnedCs ? (i.returnedCs | number:'1.0-2') : '—' }}</td>
+                        <td class="num">{{ i.discAmt | number:'1.2-2' }}</td><td class="num">{{ i.fgQty | number:'1.0-2' }}</td></tr>
+                    }
+                  </tbody>
+                </table>
+              } @else { <small class="muted">No invoice has used this deal yet.</small> }
+            }
+            <small class="muted">BMS applies the deal at Process only while each SKU's promoted CS are not used up; when all are used the TASAF becomes Completed.
+              CS given back (invoice cancelled, S.O. deallocated, RFC) return to the pool and reopen a Completed / Closed TASAF until its end date.</small>
+          </section>
+        }
         <!-- ── Post evaluation (Post Evaluation page, once Completed): its approval closes the TASAF ── -->
         @if (t.status === 'Completed' || t.status === 'Closed' || t.postEvalStatus) {
           <section class="card">
@@ -737,6 +801,10 @@ function blankProduct(): TasafProduct {
     .doc-title { font-size: 1.15rem; font-weight: 700; color: #800000; letter-spacing: 0.02em; }
     .doc-meta { display: grid; grid-template-columns: auto auto; gap: 0.2rem 0.75rem; font-size: 0.85rem; align-items: center; }
     .tpar-tbl { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    .deal-code { color: #800000; }
+    .deal-state { display: block; font-weight: 400; font-size: .72rem; color: var(--p-text-muted-color); }
+    .deal-state.warn, .warn-text { color: #c62828; }
+    .deal-sub { margin: .75rem 0 .3rem; font-size: .85rem; color: #800000; }
     .tpar-tbl th, .tpar-tbl td { padding: .3rem .5rem; text-align: left; }
     .tpar-tbl .num { text-align: right; }
     .card { background: var(--p-surface-card); border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 0.85rem; }
@@ -1041,6 +1109,8 @@ export class TasafPageComponent implements OnInit, OnDestroy {
 
   private loadTasaf(t: TasafDto) {
     this.current.set(t);
+    this.dealUsage.set(null);
+    if (t.deals?.length) this.loadDealUsage(t.id);
     this.prefetchLogo(t.id); // Export › PDF is then instant
     this.apiError.set(null);
     this.setModel(t);
@@ -1877,6 +1947,29 @@ export class TasafPageComponent implements OnInit, OnDestroy {
   // ── Mode of Payment: ONE payment type per TASAF, carrying the whole Total Cost ──
   /** The picked type (its payXxxAp field); payload() puts the Total Cost there. */
   protected payType: PayKey | null = null;
+
+  // ── BMS deal (dealcode) ──
+  protected dealUsage = signal<TasafDealUsageView | null>(null);
+  /** Invoice Deduction = % discount deal in BMS: each SKU needs its Discount %. */
+  isDiscountDeal() { return this.payType === 'payInvDeductionAp' && !this.isSupport(); }
+  loadDealUsage(id: number) {
+    this.api.dealUsage(id).subscribe({ next: r => { if (this.current()?.id === id) this.dealUsage.set(r.data ?? null); }, error: () => {} });
+  }
+  dealKindLabel(d: TasafDeal) {
+    return d.kind === 'FreeGoods' ? 'Free goods' : d.kind === 'Discount' ? `Discount ${d.discPct}%` : 'Not on invoice';
+  }
+  /** Small line under the header's Deal Code: publishing state. */
+  dealState(): { text: string; warn: boolean } | null {
+    const ds = this.current()?.deals ?? [];
+    if (!ds.length) return null;
+    if (ds.some(d => d.status === 'Failed')) return { text: 'upload failed — retrying', warn: true };
+    if (ds.some(d => d.status === 'Queued')) return { text: 'sending to branches…', warn: false };
+    if (ds.every(d => d.stopped)) return { text: 'stopped', warn: false };
+    return null;
+  }
+  dealTip() {
+    return (this.current()?.deals ?? []).map(d => `${d.dealCode}: ${this.dealKindLabel(d)}${d.stopped ? ' (stopped)' : ''}`).join('\n');
+  }
   /** Saved amounts → the type with the largest amount (AP + legacy Salesman); null if none. */
   private toPayType(src: SaveTasafDto): PayKey | null {
     let best: PayKey | null = null, max = 0;
@@ -1923,6 +2016,7 @@ export class TasafPageComponent implements OnInit, OnDestroy {
         p.p3MoAvgCs == null && 'P3 Mo Avg',
         !(p.promotedVolCs > 0) && 'Promoted Vol', p.incrVolCs == null && 'Incr Vol',
         !(p.lspPerCase > 0) && 'LSP / Case',
+        this.isDiscountDeal() && !((p.discPct ?? 0) > 0) && 'Disc %',
       ].filter(Boolean);
       if (miss.length) out.push(`row ${i + 1}: ${miss.join(', ')}`);
     });

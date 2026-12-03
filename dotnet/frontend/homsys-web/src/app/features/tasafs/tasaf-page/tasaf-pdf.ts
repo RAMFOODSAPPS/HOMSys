@@ -70,6 +70,7 @@ export function buildTasafPdf(t: TasafDto, logo?: string | null): jsPDF {
     body: [
       ['Title', t.title, 'TPAR No.', t.tparNo ?? '-', 'Status', t.status],
       ['Proponent', t.proponentName, 'Document No.', t.refNo ?? '-', 'Date Created', when(t.createdAt)],
+      ...(t.dealCode ? [['Deal Code', t.dealCode, '', '', '', '']] : []),
     ],
   });
   y = lastY();
