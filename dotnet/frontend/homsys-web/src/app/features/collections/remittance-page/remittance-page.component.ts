@@ -39,6 +39,21 @@ const LIST_STATUSES: [string, string][] = [
 const HARD_FLAGS: RemittanceFlag[] = ['OverBalance', 'Duplicate', 'NotFound', 'BirNotFound', 'BirAmbiguous'];
 /** Shown, but the line is applied and the RA can be submitted: its OR waits in HOMSys until each return's RFC is linked. */
 const SOFT_FLAGS: RemittanceFlag[] = ['RfcDiff'];
+/** Line table columns (num = summable); widths are the design's defaults, resizable and remembered per browser. */
+const LINE_COLS: { label: string; num: boolean; w: number; tip?: string }[] = [
+  { label: 'Row', num: false, w: 56 }, { label: 'Invoice', num: false, w: 100 }, { label: 'Branch', num: false, w: 70 },
+  { label: 'Customer', num: false, w: 240 }, { label: 'Date', num: false, w: 96 },
+  { label: 'Gross (RA)', num: true, w: 104 }, { label: 'System', num: true, w: 104 },
+  { label: 'Deductions', num: true, w: 100, tip: 'CEWT + RFC/BO/RTV + Other (hover a cell for the breakdown)' },
+  { label: 'Net', num: true, w: 100 },
+  { label: 'Variance', num: true, w: 82, tip: "Gross (RA) − System: 0.00 = they match; negative = the RA shows less than RAM's invoice" },
+  { label: 'RFC (A/R)', num: true, w: 96, tip: "RFCs posted on the invoice in HOMS A/R, negative as in A/R (red when they differ from the RA's RFC/BO/RTV)" },
+  { label: 'Other receipts', num: true, w: 110, tip: 'Other live receipts already on the invoice (drafts included)' },
+  { label: 'Open balance', num: true, w: 108, tip: 'What this CR may still apply = System + RFC (A/R) − Other receipts' },
+  { label: 'Over by', num: true, w: 96, tip: 'Open balance − what the RA applies (Net + CEWT + Other): negative = the RA pays more than A/R has open (returns excluded; their RFC settles them)' },
+  { label: 'Check', num: false, w: 380 },
+];
+const WIDTHS_KEY = 'ra-line-widths-v1';
 
 /**
  * Remittance Advice (NKA chains): one payment, 1+ CRs, each filled from the chain's RA Excel and counter-checked
@@ -69,7 +84,7 @@ const SOFT_FLAGS: RemittanceFlag[] = ['RfcDiff'];
           </div>
           <div class="ra-list-body">
             @for (g of listGroups(); track g.label) {
-              <div class="ra-list-group">{{ g.label }}</div>
+              <div class="ra-list-group"><b>{{ g.label }}</b><span>{{ g.items.length }} RA · <span class="mono">{{ g.total | number:'1.2-2' }}</span></span></div>
               @for (x of g.items; track x.id) {
                 <button type="button" class="ra-item" [class.on]="x.id === ra()?.id" (click)="selectRa(x.id)">
                   <span class="ra-item-row"><b><span class="mono">#{{ x.id }}</span> · {{ x.chainName || '—' }}</b><small>{{ whenLabel(x.createdAt) }}</small></span>
@@ -77,7 +92,7 @@ const SOFT_FLAGS: RemittanceFlag[] = ['RfcDiff'];
                   <span class="ra-item-row">
                     <span class="ra-pills">
                       <span [class]="'ra-st st-' + x.verificationStatus">{{ statusLabel(x.verificationStatus) }}</span>
-                      @if (x.openFlags) { <span class="ra-st st-fix">{{ x.openFlags }} to fix</span> }
+                      @if (x.openFlags) { <span class="ra-fixn">{{ x.openFlags }} to fix</span> }
                     </span>
                     <small class="ra-ell">{{ x.createdBy }}</small>
                   </span>
@@ -88,158 +103,163 @@ const SOFT_FLAGS: RemittanceFlag[] = ['RfcDiff'];
           <div class="ra-list-foot">↑ ↓ to move between RAs</div>
         </aside>
 
-      <div class="ra-detail">
-        <div class="ra-grid">
-          <div class="ra-side">
-            @if (error()) { <div class="ra-msg err">{{ error() }}</div> }
-            @if (ra(); as r) {
-              @if (r.verificationStatus === 'Returned' && r.returnReason) { <div class="ra-msg warn">Returned by finance: {{ r.returnReason }}</div> }
-              @if (r.verificationStatus === 'Voided') { <div class="ra-msg err">Voided: {{ r.voidReason }}</div> }
-              @if (r.bankLine; as b) {
-                <div class="ra-msg" [class.ok]="b.confirmed">
-                  Bank credit {{ b.account }} · {{ b.txnDate | date:'MM/dd/yyyy' }} · <span class="mono">{{ b.credit | number:'1.2-2' }}</span>@if (b.reference) { · ref {{ b.reference }} }
-                  — {{ b.confirmed ? 'approved by ' + b.confirmedBy : 'verifying the RA approves it.' }}
-                </div>
-              }
-              @if (fetching()) { <div class="ra-msg">Getting {{ fetchCount() }} invoice(s) and their RFCs from HO — the lines re-check by themselves every few seconds.</div> }
-              @if (r.canEdit && r.missing.length) {
-                <div class="ra-notice">
-                  <b>Not ready to submit</b>
-                  <div class="ra-notice-chips">
-                    @if (!r.deposit) { <button type="button" (click)="openPayment()">Payment · enter the deposit (bank account, date)</button> }
-                    @for (c of r.crs; track c.id) {
-                      @if (toFix(c)) { <button type="button" (click)="pickCr(c.id, 'review')"><span class="mono">CR {{ c.receiptNo }}</span> · {{ toFix(c) }} line(s) to fix</button> }
-                    }
-                    @for (m of otherMissing(r); track $index) { <button type="button" (click)="goMissing(m.crId)">{{ m.text }}</button> }
-                  </div>
-                </div>
-              }
-            }
-
-            <section class="ra-box">
-              <div class="ra-box-h" (click)="paymentOpen.set(!paymentOpen())">
-                <span class="ra-chev">{{ paymentOpen() ? '▾' : '▸' }}</span>
-                <b>Payment</b>
-                @if (ra(); as r) {
-                  <small>{{ r.chainName || '—' }} · {{ r.paymentMode === 'Check' ? 'Cheque' : 'Bank transfer' }} · <span class="mono">{{ r.checkAmount | number:'1.2-2' }}</span></small>
-                  <span class="ra-recon" [class.ok]="r.crTotal === r.checkAmount">CRs <span class="mono">{{ r.crTotal | number:'1.2-2' }}</span> of <span class="mono">{{ r.checkAmount | number:'1.2-2' }}</span></span>
+      <main class="ra-detail">
+        <div class="ra-head">
+          @if (ra(); as r) {
+            <b class="ra-title">RA #{{ r.id }} · {{ r.chainName || '—' }}</b>
+            <span [class]="'ra-st st-' + r.verificationStatus">{{ statusLabel(r.verificationStatus) }}</span>
+            @if (r.canEdit && r.missing.length) {
+              <div class="ra-notice">
+                <b>Not ready to submit</b>
+                @if (!r.deposit) { <button type="button" (click)="openPayment()">Payment · enter the deposit</button> }
+                @for (c of r.crs; track c.id) {
+                  @if (toFix(c)) { <button type="button" (click)="pickCr(c.id, 'review')"><span class="mono">CR {{ c.receiptNo }}</span> · {{ toFix(c) }} to fix</button> }
                 }
+                @for (m of otherMissing(r); track $index) { <button type="button" (click)="goMissing(m.crId)">{{ m.text }}</button> }
               </div>
-              @if (paymentOpen()) {
-                <div class="ra-form">
-                  <div class="ra-f"><span>Chain</span><input pInputText [(ngModel)]="hdr.chainName" maxlength="50" placeholder="From the RA Excel (e.g. SVI)" [disabled]="!canEdit()" /></div>
-                  <div class="ra-f"><span>Payment mode</span>
-                    <p-select [(ngModel)]="hdr.paymentMode" [options]="modes" optionLabel="label" optionValue="value" styleClass="w-full" appendTo="body" [disabled]="!canEdit()" /></div>
-                  @if (hdr.paymentMode === 'Check') {
-                    <div class="ra-f"><span>Bank (drawee)</span><input pInputText [(ngModel)]="hdr.bank" maxlength="50" [disabled]="!canEdit()" /></div>
-                    <div class="ra-f2">
-                      <div class="ra-f"><span>Check no.</span><input pInputText [(ngModel)]="hdr.checkNo" maxlength="20" class="mono" [disabled]="!canEdit()" /></div>
-                      <div class="ra-f"><span>Check date</span>
-                        <p-datepicker [(ngModel)]="hdr.checkDate" dateFormat="mm/dd/yy" appendTo="body" styleClass="w-full" inputStyleClass="mono" [disabled]="!canEdit()" /></div>
-                    </div>
-                  }
-                  <div class="ra-f"><span>Amount of the payment</span>
-                    <p-inputnumber [(ngModel)]="hdr.checkAmount" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0"
-                      styleClass="w-full" inputStyleClass="mono num-in" [disabled]="!canEdit()" /></div>
-                  <div class="ra-f" [class.req]="canEdit() && !hdr.depAccountId"><span>Deposited into *</span>
-                    <p-select [(ngModel)]="hdr.depAccountId" [options]="accounts()" optionLabel="label" optionValue="id" [showClear]="canEdit()"
-                      placeholder="Company account" styleClass="w-full" appendTo="body" [disabled]="!canEdit()" /></div>
-                  <div class="ra-f"><span>Slip / transfer ref. no. (optional)</span>
-                    <input pInputText [(ngModel)]="hdr.depSlip" maxlength="30" class="mono" placeholder="Optional" [disabled]="!canEdit()" /></div>
-                  <div class="ra-f" [class.req]="canEdit() && !hdr.depDate"><span>Deposit date *</span>
-                    <p-datepicker [(ngModel)]="hdr.depDate" dateFormat="mm/dd/yy" appendTo="body" styleClass="w-full" inputStyleClass="mono" [disabled]="!canEdit()" /></div>
-                  <div class="ra-f"><span>Remarks (optional)</span><input pInputText [(ngModel)]="hdr.remarks" maxlength="500" [disabled]="!canEdit()" /></div>
-                  @if (canEdit()) {
-                    <button type="button" class="ra-btn go" [disabled]="busy()" (click)="saveHeader()">{{ ra() ? 'Save payment' : 'Create Remittance Advice' }}</button>
-                  }
-                </div>
-              }
-            </section>
+            }
+            <span class="ra-grow"></span>
+            <button type="button" class="ra-btn" (click)="historyOpen.set(true)">History <small>{{ r.history.length }}</small></button>
+            @if (r.canVoid) { <button type="button" class="ra-btn danger" (click)="voidVisible = true">Void</button> }
+            @if (r.canSubmit) {
+              <span [pTooltip]="r.missing.length ? 'Not ready: ' + r.missing.join(' ') : (dirtyHeader() ? 'Save the payment first.' : undefined)" tooltipPosition="bottom">
+                <button type="button" class="ra-btn go" [class.dim]="r.missing.length > 0 || dirtyHeader()"
+                  [disabled]="busy() || r.missing.length > 0 || dirtyHeader()" (click)="submit()">Submit for verification</button>
+              </span>
+            }
+            @if (r.canVerify) {
+              <button type="button" class="ra-btn danger" (click)="returnVisible = true">Return for correction</button>
+              <button type="button" class="ra-btn go" [disabled]="busy()" (click)="verify()">Verify Remittance Advice</button>
+            }
+          } @else {
+            <b class="ra-title">New Remittance Advice</b>
+          }
+        </div>
 
+        @if (error()) { <div class="ra-msg err">{{ error() }}</div> }
+        @if (ra(); as r) {
+          @if (r.verificationStatus === 'Returned' && r.returnReason) { <div class="ra-msg warn">Returned by finance: {{ r.returnReason }}</div> }
+          @if (r.verificationStatus === 'Voided') { <div class="ra-msg err">Voided: {{ r.voidReason }}</div> }
+          @if (r.bankLine; as b) {
+            <div class="ra-msg" [class.ok]="b.confirmed">
+              Bank credit {{ b.account }} · {{ b.txnDate | date:'MM/dd/yyyy' }} · <span class="mono">{{ b.credit | number:'1.2-2' }}</span>@if (b.reference) { · ref {{ b.reference }} }
+              — {{ b.confirmed ? 'approved by ' + b.confirmedBy : 'verifying the RA approves it.' }}
+            </div>
+          }
+          @if (fetching()) { <div class="ra-msg">Getting {{ fetchCount() }} invoice(s) and their RFCs from HO — the lines re-check by themselves every few seconds.</div> }
+        }
+
+        <section class="ra-box">
+          <div class="ra-pay-h" [class.static]="!ra()" (click)="ra() && paymentOpen.set(!paymentOpen())">
+            <b class="ra-pay-t">@if (ra()) { <span class="ra-chev">{{ paymentOpen() ? '▾' : '▸' }}</span> }Payment</b>
             @if (ra(); as r) {
-              <section class="ra-box">
-                <div class="ra-box-h" (click)="historyOpen.set(!historyOpen())">
-                  <span class="ra-chev">{{ historyOpen() ? '▾' : '▸' }}</span><b>History</b><small>{{ r.history.length }} events</small>
+              @if (!paymentOpen()) {
+                <div class="ra-pay-sum">
+                  <span><small>Mode </small>{{ r.paymentMode === 'Check' ? 'Cheque' : 'Bank transfer' }}@if (r.bank) { · {{ r.bank }} }</span>
+                  @if (r.paymentMode === 'Check') {
+                    <span><small>Check </small><span class="mono">{{ r.checkNo || '—' }} · {{ r.checkDate ? (r.checkDate | date:'MM/dd/yyyy') : '—' }}</span></span>
+                  }
+                  <span><small>Deposited </small>@if (r.deposit; as d) { {{ depLabel(d.bankAccountId, d.bank) }} · <span class="mono">{{ d.depositDate | date:'MM/dd/yyyy' }}</span> } @else { <span class="bad">not entered</span> }</span>
+                  <span><small>Amount </small><span class="mono strong">{{ r.checkAmount | number:'1.2-2' }}</span></span>
                 </div>
-                @if (historyOpen()) {
-                  <div class="ra-hist">
-                    @for (h of historyDesc(); track $index) {
-                      <div class="ra-hist-row"><span class="mono">{{ h.at | date:'MM/dd/yy hh:mm a' }}</span><b>{{ h.action }}</b><span>{{ h.reason }}</span><small>{{ h.by }}</small></div>
-                    }
-                  </div>
-                }
-              </section>
+              } @else { <span class="ra-grow"></span> }
+              <span class="ra-recon" [class.ok]="r.crTotal === r.checkAmount">CRs <span class="mono">{{ r.crTotal | number:'1.2-2' }}</span> of <span class="mono">{{ r.checkAmount | number:'1.2-2' }}</span>@if (r.crTotal === r.checkAmount) { ✓ }</span>
+              <span class="ra-pay-act">{{ paymentOpen() ? 'Collapse' : (r.canEdit ? 'Edit' : 'View') }}</span>
             }
           </div>
+          @if (paymentOpen() || !ra()) {
+            <div class="ra-form">
+              <div class="ra-f"><span>Chain</span><input pInputText [(ngModel)]="hdr.chainName" maxlength="50" placeholder="From the RA Excel (e.g. SVI)" [disabled]="!canEdit()" /></div>
+              <div class="ra-f"><span>Payment mode</span>
+                <p-select [(ngModel)]="hdr.paymentMode" [options]="modes" optionLabel="label" optionValue="value" styleClass="w-full" appendTo="body" [disabled]="!canEdit()" /></div>
+              @if (hdr.paymentMode === 'Check') {
+                <div class="ra-f"><span>Bank (drawee)</span><input pInputText [(ngModel)]="hdr.bank" maxlength="50" [disabled]="!canEdit()" /></div>
+                <div class="ra-f"><span>Check no.</span><input pInputText [(ngModel)]="hdr.checkNo" maxlength="20" class="mono" [disabled]="!canEdit()" /></div>
+                <div class="ra-f"><span>Check date</span>
+                  <p-datepicker [(ngModel)]="hdr.checkDate" dateFormat="mm/dd/yy" appendTo="body" styleClass="w-full" inputStyleClass="mono" [disabled]="!canEdit()" /></div>
+              }
+              <div class="ra-f"><span>Amount of the payment</span>
+                <p-inputnumber [(ngModel)]="hdr.checkAmount" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0"
+                  styleClass="w-full" inputStyleClass="mono num-in" [disabled]="!canEdit()" /></div>
+              <div class="ra-f" [class.req]="canEdit() && !hdr.depAccountId"><span>Deposited into *</span>
+                <p-select [(ngModel)]="hdr.depAccountId" [options]="accounts()" optionLabel="label" optionValue="id" [showClear]="canEdit()"
+                  placeholder="Company account" styleClass="w-full" appendTo="body" [disabled]="!canEdit()" /></div>
+              <div class="ra-f"><span>Slip / transfer ref. no. (optional)</span>
+                <input pInputText [(ngModel)]="hdr.depSlip" maxlength="30" class="mono" placeholder="Optional" [disabled]="!canEdit()" /></div>
+              <div class="ra-f" [class.req]="canEdit() && !hdr.depDate"><span>Deposit date *</span>
+                <p-datepicker [(ngModel)]="hdr.depDate" dateFormat="mm/dd/yy" appendTo="body" styleClass="w-full" inputStyleClass="mono" [disabled]="!canEdit()" /></div>
+              <div class="ra-f"><span>Remarks (optional)</span><input pInputText [(ngModel)]="hdr.remarks" maxlength="500" [disabled]="!canEdit()" /></div>
+              @if (canEdit()) {
+                <div class="ra-form-act">
+                  <button type="button" class="ra-btn go" [disabled]="busy()" (click)="saveHeader()">{{ ra() ? 'Save payment' : 'Create Remittance Advice' }}</button>
+                </div>
+              }
+            </div>
+          }
+        </section>
 
-          <section class="ra-main">
-            @if (ra(); as r) {
-              <div class="ra-main-h">
-                <span><b>Collection receipts</b> <small>One CR per RA Excel</small></span>
-                <div class="ra-actions">
-                  @if (r.canVoid) { <button type="button" class="ra-btn danger" (click)="voidVisible = true">Void</button> }
-                  @if (r.canSubmit) {
-                    <span [pTooltip]="r.missing.length ? 'Not ready: ' + r.missing.join(' ') : (dirtyHeader() ? 'Save the payment first.' : undefined)" tooltipPosition="bottom">
-                      <button type="button" class="ra-btn go" [class.dim]="r.missing.length > 0 || dirtyHeader()"
-                        [disabled]="busy() || r.missing.length > 0 || dirtyHeader()" (click)="submit()">Submit for verification</button>
-                    </span>
-                  }
-                  @if (r.canVerify) {
-                    <button type="button" class="ra-btn danger" (click)="returnVisible = true">Return for correction</button>
-                    <button type="button" class="ra-btn go" [disabled]="busy()" (click)="verify()">Verify Remittance Advice</button>
-                  }
-                </div>
+        <section class="ra-main">
+          @if (ra(); as r) {
+            <div class="ra-main-h">
+              <b>Collection receipts</b>
+              <div class="ra-cards">
+                @if (r.canEdit) {
+                  <button type="button" class="ra-card ra-card-add" [class.on]="addOpen()" (click)="addOpen.set(!addOpen())"
+                    pTooltip="Add CR — upload an RA Excel (one per RA Excel)" tooltipPosition="bottom" aria-label="Add CR">+</button>
+                }
+                @for (c of r.crs; track c.id) {
+                  <button type="button" class="ra-card" [class.on]="c.id === selCr()?.id" (click)="pickCr(c.id)"
+                    [pTooltip]="(c.deskLabel || '—') + ' desk · ' + c.lines.length + ' invoices · ' + (c.amount | number:'1.2-2')" tooltipPosition="bottom">
+                    <span class="mono no">CR {{ c.receiptNo }}</span>
+                    @if (r.canEdit) { <span class="ra-st" [class.st-review]="toFix(c)" [class.st-Verified]="!toFix(c)">{{ toFix(c) ? toFix(c) + ' to fix' : 'Ready' }}</span> }
+                    @else { <span [class]="'ra-st st-' + c.verificationStatus">{{ statusLabel(c.verificationStatus) }}</span> }
+                  </button>
+                }
               </div>
-              @if (r.canEdit || r.crs.length) {
-                <div class="ra-cards">
-                  @if (r.canEdit) {
-                    <button type="button" class="ra-card ra-card-add" [class.on]="addOpen()" (click)="addOpen.set(!addOpen())"
-                      pTooltip="Add CR — upload an RA Excel" tooltipPosition="bottom" aria-label="Add CR">+</button>
-                  }
-                  @for (c of r.crs; track c.id) {
-                    <button type="button" class="ra-card" [class.on]="c.id === selCr()?.id" (click)="pickCr(c.id)"
-                      [pTooltip]="(c.deskLabel || '—') + ' desk · ' + c.lines.length + ' invoices · ' + (c.amount | number:'1.2-2')" tooltipPosition="bottom">
-                      <span class="mono no">CR {{ c.receiptNo }}</span>
-                      @if (r.canEdit) { <span class="ra-st" [class.st-review]="toFix(c)" [class.st-Verified]="!toFix(c)">{{ toFix(c) ? toFix(c) + ' to fix' : 'Ready' }}</span> }
-                      @else { <span [class]="'ra-st st-' + c.verificationStatus">{{ statusLabel(c.verificationStatus) }}</span> }
-                    </button>
-                  }
-                </div>
-              }
-              @if (r.canEdit && addOpen()) {
-                <div class="ra-add">
-                  <div class="ra-f"><span>RA Excel</span><input type="file" accept=".xls,.xlsx" (change)="pickNew($event)" /></div>
-                  <div class="ra-f"><span>OR no.</span><input pInputText [(ngModel)]="newCr.receiptNo" maxlength="20" class="mono w140" placeholder="From the Excel" /></div>
-                  <div class="ra-f"><span>DCR no.</span><input pInputText [(ngModel)]="newCr.dcrNo" maxlength="9" class="mono w140" placeholder="From the Excel" /></div>
-                  <button type="button" class="ra-btn go sm" [disabled]="busy() || !newCr.file" (click)="addCr()">Upload &amp; apply</button>
-                  <small class="ra-add-hint">OR no. and DCR no. fill in from the Excel and stay editable.</small>
-                </div>
-              }
+              <span class="ra-grow"></span>
               @if (selCr(); as c) {
-                <div class="ra-cr">
-                  <div class="ra-cr-row">
-                    <div class="ra-f"><span>OR no.</span><input pInputText [(ngModel)]="edit(c).receiptNo" maxlength="20" class="mono w110" [disabled]="!r.canEdit" /></div>
-                    <div class="ra-f"><span>DCR no.</span><input pInputText [(ngModel)]="edit(c).dcrNo" maxlength="9" class="mono w110" [disabled]="!r.canEdit" /></div>
-                    <div class="ra-f w130"><span>OR date</span>
-                      <p-datepicker [(ngModel)]="edit(c).receiptDate" dateFormat="mm/dd/yy" appendTo="body" styleClass="w-full" inputStyleClass="mono" [disabled]="!r.canEdit" /></div>
-                    <div class="ra-f"><span>RA Excel</span>
-                      <span class="ra-file">
-                        @if (c.excelFile; as x) { <a (click)="open(c.id, x.id, x.fileName)">{{ x.fileName }}</a> }
-                        @if (r.canEdit) { <label class="ra-btn xs">Replace<input type="file" accept=".xls,.xlsx" hidden (change)="replaceExcel(c, $event)" /></label> }
-                      </span>
-                    </div>
-                    <span class="ra-grow"></span>
-                    @if (r.canEdit) {
-                      <span class="ra-cr-act">
-                        <label class="ra-btn sm">+ OR soft copy<input type="file" accept=".pdf,.jpg,.jpeg,.png" hidden (change)="addSoftCopy(c, $event)" /></label>
-                        <button type="button" class="ra-btn sm" [disabled]="busy()" (click)="saveCr(c)">Save OR / DCR</button>
-                        @if (removing() === c.id) {
-                          <button type="button" class="ra-btn sm danger" [disabled]="busy()" (click)="removeCr(c)">Confirm remove</button>
-                          <button type="button" class="ra-btn sm" (click)="removing.set(null)">Keep</button>
-                        } @else { <button type="button" class="ra-btn sm" [disabled]="busy()" (click)="removing.set(c.id)">Remove CR</button> }
-                      </span>
-                    }
-                  </div>
+                <div class="ra-metrics">
+                  <span><small>CR amount</small><span class="mono">{{ c.amount | number:'1.2-2' }}</span></span>
+                  <span><small>Applied</small><span class="mono">{{ c.applied | number:'1.2-2' }}</span></span>
+                  <span pTooltip="Only the net is applied on the OR (like HOMS's Auto CR); the RA's deductions stay open on the invoices in HOMS A/R and are recorded in ordeduc2 / ordeduct with the OR" tooltipPosition="bottom">
+                    <small>RA deductions (left open)</small><span class="mono">{{ c.deductions | number:'1.2-2' }}</span></span>
+                  <span pTooltip="CR amount not applied to any invoice" tooltipPosition="bottom"><small>Unapplied</small>
+                    <span class="mono" [class.bad]="c.unapplied > 0.005" [class.good]="c.unapplied <= 0.005">{{ (c.unapplied > 0.005 ? -c.unapplied : 0) | number:'1.2-2' }}</span></span>
+                </div>
+              }
+            </div>
+            @if (r.canEdit && addOpen()) {
+              <div class="ra-add">
+                <div class="ra-f"><span>RA Excel</span><input type="file" accept=".xls,.xlsx" (change)="pickNew($event)" /></div>
+                <div class="ra-f"><span>OR no.</span><input pInputText [(ngModel)]="newCr.receiptNo" maxlength="20" class="mono w140" placeholder="From the Excel" /></div>
+                <div class="ra-f"><span>DCR no.</span><input pInputText [(ngModel)]="newCr.dcrNo" maxlength="9" class="mono w140" placeholder="From the Excel" /></div>
+                <button type="button" class="ra-btn go sm" [disabled]="busy() || !newCr.file" (click)="addCr()">Upload &amp; apply</button>
+                <small class="ra-add-hint">OR no. and DCR no. fill in from the Excel and stay editable.</small>
+              </div>
+            }
+            @if (selCr(); as c) {
+              <div class="ra-cr">
+                <label class="ra-fi">OR no.<input pInputText [(ngModel)]="edit(c).receiptNo" maxlength="20" class="mono w90" [disabled]="!r.canEdit" /></label>
+                <label class="ra-fi">DCR no.<input pInputText [(ngModel)]="edit(c).dcrNo" maxlength="9" class="mono w90" [disabled]="!r.canEdit" /></label>
+                <div class="ra-fi">OR date<p-datepicker [(ngModel)]="edit(c).receiptDate" dateFormat="mm/dd/yy" appendTo="body" styleClass="w120" inputStyleClass="mono" [disabled]="!r.canEdit" /></div>
+                <div class="ra-fi">RA Excel
+                  @if (c.excelFile; as x) { <a class="ra-link" (click)="open(c.id, x.id, x.fileName)">{{ x.fileName }}</a> }
+                  @if (r.canEdit) { <label class="ra-lnk">Replace<input type="file" accept=".xls,.xlsx" hidden (change)="replaceExcel(c, $event)" /></label> }
+                </div>
+                <span class="ra-grow"></span>
+                @if (r.canEdit) {
+                  <span class="ra-cr-act">
+                    <label class="ra-btn xs">+ OR soft copy<input type="file" accept=".pdf,.jpg,.jpeg,.png" hidden (change)="addSoftCopy(c, $event)" /></label>
+                    <button type="button" class="ra-btn xs" [disabled]="busy()" (click)="saveCr(c)">Save OR / DCR</button>
+                    @if (removing() === c.id) {
+                      <button type="button" class="ra-btn xs danger" [disabled]="busy()" (click)="removeCr(c)">Confirm remove</button>
+                      <button type="button" class="ra-btn xs" (click)="removing.set(null)">Keep</button>
+                    } @else { <button type="button" class="ra-btn xs" [disabled]="busy()" (click)="removing.set(c.id)">Remove CR</button> }
+                  </span>
+                }
+              </div>
+              @if (c.attachments.length || hasPostings(c)) {
+                <div class="ra-cr-extra">
                   @if (c.attachments.length) {
                     <div class="ra-files">
                       @for (a of c.attachments; track a.id) {
@@ -251,84 +271,98 @@ const SOFT_FLAGS: RemittanceFlag[] = ['RfcDiff'];
                   @for (p of c.homsPostings; track p.id) {
                     @if (p.status !== 'Cancelled') { <div class="ra-msg" [class.ok]="p.status === 'Done'" [class.err]="p.status === 'Held' || p.status === 'Failed'">{{ homsText(p) }}</div> }
                   }
-                  <div class="ra-tiles">
-                    <div><small>CR amount</small><span class="mono">{{ c.amount | number:'1.2-2' }}</span></div>
-                    <div><small>Applied</small><span class="mono">{{ c.applied | number:'1.2-2' }}</span></div>
-                    <div pTooltip="Only the net is applied on the OR (like HOMS's Auto CR); the RA's deductions stay open on the invoices in HOMS A/R and are recorded in ordeduc2 / ordeduct with the OR">
-                      <small>RA deductions (left open)</small><span class="mono">{{ c.deductions | number:'1.2-2' }}</span></div>
-                    <div><small>Unapplied</small><span class="mono strong" [class.bad]="c.unapplied > 0.005" [class.good]="c.unapplied <= 0.005">{{ c.unapplied | number:'1.2-2' }}</span></div>
-                  </div>
                 </div>
+              }
 
-                <div class="ra-filter">
-                  <div class="ra-seg">
-                    @for (f of lineFilters(c); track f.v) {
-                      <button type="button" [class.on]="lineFilter() === f.v" (click)="lineFilter.set(f.v)">{{ f.label }}<span class="mono">{{ f.n }}</span></button>
-                    }
-                  </div>
-                  <input class="ra-in w230" [ngModel]="query()" (ngModelChange)="query.set($event)" placeholder="Search invoice, customer, branch" />
-                </div>
-
-                <div class="ra-tbl-wrap">
-                  <table class="ra-tbl">
-                    <thead><tr>
-                      <th>Row</th><th>Invoice</th><th>Branch</th><th>Customer</th><th>Date</th>
-                      <th class="num">Gross (RA)</th><th class="num">System</th><th class="num">Deductions</th><th class="num">Net</th>
-                      <th class="num" pTooltip="Gross (RA) − System: 0.00 = they match; negative = the RA shows less than RAM's invoice">Variance</th>
-                      <th class="num" pTooltip="RFCs posted on the invoice in HOMS A/R (red when it differs from the RA's RFC/BO/RTV)">RFC (A/R)</th>
-                      <th class="num" pTooltip="Other live receipts already on the invoice (drafts included)">Other receipts</th>
-                      <th class="num" pTooltip="What this CR may still apply = System − RFC (A/R) − Other receipts">Open balance</th>
-                      <th class="num" pTooltip="Net + CEWT + Other − Open balance: what the RA pays beyond the open balance (returns excluded; the RFC settles them)">Over by</th>
-                      <th>Check
-                        <button type="button" class="ra-xls" [disabled]="!rows().length" (click)="exportLines(c)"
-                          pTooltip="Export the lines shown to Excel" tooltipPosition="left"><i class="pi pi-file-excel"></i> Export</button></th>
-                    </tr></thead>
-                    <tbody>
-                      @for (l of rows(); track l.id) {
-                        <tr [class]="'t-' + rowTone(l)" [class.sel]="selLineId() === l.id" (click)="selLineId.set(selLineId() === l.id ? null : l.id)">
-                          <td class="mono dim">{{ l.rowNo }}</td>
-                          <td class="mono">{{ l.docNo || '—' }}@if (l.docNoFromBir || (!l.docNo && l.birSeries)) { <div class="dim" [pTooltip]="birTip">BIR {{ l.birSeries }}</div> }</td>
-                          <td class="nowrap">{{ l.siteCode ?? l.whseNo }}</td>
-                          <td class="cust"><div [title]="l.systemCustName ?? ''">
-                            <span class="mono code" [class.bad]="custDiff(l)">{{ l.custKey }}@if (custDiff(l)) { ≠ {{ l.systemCustKey }} }</span>
-                            <span class="ra-ell">{{ l.systemCustName }}</span></div></td>
-                          <td class="mono nowrap" [class.bad]="dateDiff(l)">{{ l.docDate | date:'MM/dd/yy' }}@if (dateDiff(l)) { · sys {{ l.systemDocDate | date:'MM/dd/yy' }} }</td>
-                          <td class="mono num">{{ l.gross | number:'1.2-2' }}</td>
-                          <td class="mono num" [class.bad]="l.systemTotal !== null && l.systemTotal !== l.gross">{{ l.systemTotal === null ? '—' : (l.systemTotal | number:'1.2-2') }}</td>
-                          <td class="mono num dim" [pTooltip]="dedTip(l)">{{ dedTotal(l) ? (dedTotal(l) | number:'1.2-2') : '—' }}</td>
-                          <td class="mono num">{{ l.net | number:'1.2-2' }}</td>
-                          <td class="mono num" [class.bad]="!!variance(l)" [class.dim]="variance(l) === 0">{{ variance(l) === null ? '—' : (variance(l) | number:'1.2-2') }}</td>
-                          <td class="mono num" [class.bad]="rfcDiffers(l)" [class.dim]="!l.systemRfc" [pTooltip]="rfcTip(l)">{{ l.systemTotal === null ? '—' : l.systemRfc ? (l.systemRfc | number:'1.2-2') : '—' }}</td>
-                          <td class="mono num" [class.dim]="!otherReceipts(l)" [pTooltip]="l.appliedElsewhere ?? undefined">{{ otherReceipts(l) ? (otherReceipts(l) | number:'1.2-2') : '—' }}</td>
-                          <td class="mono num">{{ l.openBalance === null ? '—' : (l.openBalance | number:'1.2-2') }}</td>
-                          <td class="mono num" [class.bad]="!!overBy(l)" [class.dim]="!overBy(l)">{{ overBy(l) ? (overBy(l) | number:'1.2-2') : '—' }}</td>
-                          <td class="nowrap">
-                            @if (!l.flags.length) { <span class="tone-ok" [pTooltip]="l.exVat ? exVatTip(l) : undefined">Matched@if (l.exVat) { (ex-VAT)}</span> }
-                            @for (f of l.flags; track f; let last = $last) {
-                              <span [class]="'tone-' + flagTone(f)" [pTooltip]="flagTip(l, f)">{{ flagLabel(f) }}@if (f === 'RfcDiff') { <span class="rfc-nos">({{ rfcNos(l) }})</span> }</span>@if (!last) { <span class="dim"> · </span> }
-                            }
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                  @if (!rows().length) {
-                    <div class="ra-empty">{{ query().trim() ? 'No lines match your search.' : lineFilter() === 'review' ? 'Nothing to fix in this CR — every line matches its invoice.' : 'No lines.' }}</div>
+              <div class="ra-filter">
+                <div class="ra-seg">
+                  @for (f of lineFilters(c); track f.v) {
+                    <button type="button" [class.on]="lineFilter() === f.v" (click)="setFilter(f.v)">{{ f.label }}<span class="mono">{{ f.n }}</span></button>
                   }
                 </div>
-                <div class="ra-foot"><span>Showing {{ rows().length }} of {{ c.lines.length }} lines</span><span>Deductions = CEWT + RFC/BO/RTV + Other (hover for breakdown)</span></div>
-              } @else {
-                <div class="ra-empty">No CRs yet — use the <b>+ Add CR</b> tile to upload the first RA Excel.</div>
-              }
+                <input class="ra-in w260" [ngModel]="query()" (ngModelChange)="query.set($event)" placeholder="Search invoice, customer, branch" />
+              </div>
+
+              <div class="ra-tbl-wrap">
+                <table class="ra-tbl" [style.width.px]="tableW()">
+                  <colgroup>@for (w of colW(); track $index) { <col [style.width.px]="w" /> }</colgroup>
+                  <thead (mouseleave)="hoverCol.set(null)"><tr>
+                    @for (h of lineCols; track h.label; let k = $index) {
+                      <th [class.num]="h.num" [attr.data-c]="headState(k)" (mouseenter)="hoverCol.set(k)" (click)="pickCol(k)"
+                        [pTooltip]="h.tip" tooltipPosition="top" [showDelay]="400">
+                        @if (k === 14) {
+                          <span class="ra-th-chk">Check<button type="button" class="ra-xls" [disabled]="!rows().length" (click)="$event.stopPropagation(); exportLines(c)"
+                            pTooltip="Export the lines shown to Excel" tooltipPosition="left"><i class="pi pi-file-excel"></i> Export</button></span>
+                        } @else { {{ h.label }} }
+                        <span class="ra-rz" (mousedown)="startResize(k, $event)" (click)="$event.stopPropagation()"></span>
+                      </th>
+                    }
+                  </tr></thead>
+                  <tbody (mouseleave)="hoverCol.set(null)">
+                    @for (l of rows(); track l.id) {
+                      <tr [class]="'t-' + rowTone(l)">
+                        <td class="mono dim" [attr.data-c]="cellState(l.id, 0)" (mouseenter)="hoverCol.set(0)" (click)="pickCell(l.id, 0, $event)">{{ l.rowNo }}</td>
+                        <td class="mono" [attr.data-c]="cellState(l.id, 1)" (mouseenter)="hoverCol.set(1)" (click)="pickCell(l.id, 1, $event)"
+                          [title]="l.docNoFromBir || (!l.docNo && l.birSeries) ? 'BIR ' + l.birSeries + ' — ' + birTip : ''">{{ l.docNo || '—' }}@if (l.docNoFromBir || (!l.docNo && l.birSeries)) { <span class="dim"> · BIR {{ l.birSeries }}</span> }</td>
+                        <td [attr.data-c]="cellState(l.id, 2)" (mouseenter)="hoverCol.set(2)" (click)="pickCell(l.id, 2, $event)">{{ l.siteCode ?? l.whseNo }}</td>
+                        <td [attr.data-c]="cellState(l.id, 3)" (mouseenter)="hoverCol.set(3)" (click)="pickCell(l.id, 3, $event)" [title]="l.systemCustName ?? ''">
+                          <span class="mono code" [class.bad]="custDiff(l)">{{ l.custKey }}@if (custDiff(l)) { ≠ {{ l.systemCustKey }} }</span>{{ l.systemCustName }}</td>
+                        <td class="mono" [class.bad]="dateDiff(l)" [attr.data-c]="cellState(l.id, 4)" (mouseenter)="hoverCol.set(4)" (click)="pickCell(l.id, 4, $event)"
+                          [title]="dateDiff(l) ? 'System date ' + (l.systemDocDate | date:'MM/dd/yyyy') : ''">{{ l.docDate | date:'MM/dd/yyyy' }}@if (dateDiff(l)) { · sys {{ l.systemDocDate | date:'MM/dd/yyyy' }} }</td>
+                        <td class="mono num" [attr.data-c]="cellState(l.id, 5)" (mouseenter)="hoverCol.set(5)" (click)="pickCell(l.id, 5, $event)">{{ l.gross | number:'1.2-2' }}</td>
+                        <td class="mono num" [class.bad]="l.systemTotal !== null && l.systemTotal !== l.gross" [attr.data-c]="cellState(l.id, 6)" (mouseenter)="hoverCol.set(6)" (click)="pickCell(l.id, 6, $event)">{{ l.systemTotal === null ? '—' : (l.systemTotal | number:'1.2-2') }}</td>
+                        <td class="mono num dim" [pTooltip]="dedTip(l)" [attr.data-c]="cellState(l.id, 7)" (mouseenter)="hoverCol.set(7)" (click)="pickCell(l.id, 7, $event)">{{ dedTotal(l) ? (neg(dedTotal(l)) | number:'1.2-2') : '—' }}</td>
+                        <td class="mono num" [attr.data-c]="cellState(l.id, 8)" (mouseenter)="hoverCol.set(8)" (click)="pickCell(l.id, 8, $event)">{{ l.net | number:'1.2-2' }}</td>
+                        <td class="mono num" [class.bad]="!!variance(l)" [class.dim]="variance(l) === 0" [attr.data-c]="cellState(l.id, 9)" (mouseenter)="hoverCol.set(9)" (click)="pickCell(l.id, 9, $event)">{{ variance(l) === null ? '—' : (variance(l) | number:'1.2-2') }}</td>
+                        <td class="mono num" [class.bad]="rfcDiffers(l)" [class.dim]="!rfcAr(l)" [pTooltip]="rfcTip(l)" [attr.data-c]="cellState(l.id, 10)" (mouseenter)="hoverCol.set(10)" (click)="pickCell(l.id, 10, $event)">{{ rfcAr(l) ? (rfcAr(l) | number:'1.2-2') : '—' }}</td>
+                        <td class="mono num" [class.dim]="!otherReceipts(l)" [pTooltip]="l.appliedElsewhere ?? undefined" [attr.data-c]="cellState(l.id, 11)" (mouseenter)="hoverCol.set(11)" (click)="pickCell(l.id, 11, $event)">{{ otherReceipts(l) ? (otherReceipts(l) | number:'1.2-2') : '—' }}</td>
+                        <td class="mono num" [attr.data-c]="cellState(l.id, 12)" (mouseenter)="hoverCol.set(12)" (click)="pickCell(l.id, 12, $event)">{{ l.openBalance === null ? '—' : (l.openBalance | number:'1.2-2') }}</td>
+                        <td class="mono num" [class.bad]="!!overBy(l)" [class.dim]="!overBy(l)" [attr.data-c]="cellState(l.id, 13)" (mouseenter)="hoverCol.set(13)" (click)="pickCell(l.id, 13, $event)">{{ overBy(l) ? (overBy(l) | number:'1.2-2') : '—' }}</td>
+                        <td [attr.data-c]="cellState(l.id, 14)" (mouseenter)="hoverCol.set(14)" (click)="pickCell(l.id, 14, $event)">
+                          @if (!l.flags.length) { <span class="tone-ok" [pTooltip]="l.exVat ? exVatTip(l) : undefined">Matched@if (l.exVat) { (ex-VAT)}</span> }
+                          @for (f of l.flags; track f; let last = $last) {
+                            <span [class]="'tone-' + flagTone(f)" [pTooltip]="flagTip(l, f)">{{ flagLabel(f) }}@if (f === 'RfcDiff') { <span class="rfc-nos">({{ rfcNos(l) }})</span> }</span>@if (!last) { <span class="dim"> · </span> }
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+                @if (!rows().length) {
+                  <div class="ra-empty">{{ query().trim() ? 'No lines match your search.' : lineFilter() === 'review' ? 'Nothing to fix in this CR — every line matches its invoice.' : 'No lines.' }}</div>
+                }
+              </div>
+              <div class="ra-foot">
+                <span>Showing {{ rows().length }} of {{ c.lines.length }} lines</span>
+                <span class="ra-foot-r">
+                  <span class="ra-sum">Sum: <b class="mono">{{ sel().value }}</b><small>{{ sel().hint }}</small></span>
+                  <span>Deductions = CEWT + RFC/BO/RTV + Other (hover for breakdown)</span>
+                </span>
+              </div>
             } @else {
-              <div class="ra-main-h"><span><b>Collection receipts</b> <small>One CR per RA Excel</small></span></div>
-              <div class="ra-empty">{{ canEncode
-                ? 'Fill in the payment and create the Remittance Advice, then add one CR per RA Excel.'
-                : 'Pick a Remittance Advice from the list.' }}</div>
+              <div class="ra-empty">No CRs yet — use the <b>+</b> tile to upload the first RA Excel.</div>
             }
-          </section>
-        </div>
-      </div>
+          } @else {
+            <div class="ra-main-h"><b>Collection receipts</b><small>One CR per RA Excel</small></div>
+            <div class="ra-empty">{{ canEncode
+              ? 'Fill in the payment and create the Remittance Advice, then add one CR per RA Excel.'
+              : 'Pick a Remittance Advice from the list.' }}</div>
+          }
+        </section>
+
+        @if (historyOpen() && ra(); as r) {
+          <div class="ra-drawer-bg" (click)="historyOpen.set(false)"></div>
+          <aside class="ra-drawer">
+            <div class="ra-drawer-h"><b>History <small>{{ r.history.length }} events</small></b>
+              <button type="button" (click)="historyOpen.set(false)" aria-label="Close">×</button></div>
+            <div class="ra-drawer-body">
+              @for (h of historyDesc(); track $index) {
+                <div class="ra-hist-row"><span class="mono">{{ h.at | date:'MM/dd/yyyy hh:mm a' }}</span><b>{{ h.action }}</b><span>{{ h.reason }}</span><small>{{ h.by }}</small></div>
+              }
+            </div>
+          </aside>
+        }
+      </main>
     </div>
 
     <p-dialog header="Return for correction" [modal]="true" [(visible)]="returnVisible" [style]="{ width: '28rem' }">
@@ -389,8 +423,14 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
 
   // ── view state (presentation only) ──
   selCrId = signal<number | null>(null);
-  /** Line row highlighted by a click (screen aid only). */
-  selLineId = signal<number | null>(null);
+  /** Line table, Excel-like (screen aid only): hovered / picked column, picked cells ("lineId:col"), resizable widths. */
+  readonly lineCols = LINE_COLS;
+  hoverCol = signal<number | null>(null);
+  selCol = signal<number | null>(null);
+  selCells = signal<ReadonlySet<string>>(new Set());
+  colW = signal<number[]>(this.savedWidths());
+  tableW = computed(() => this.colW().reduce((a, b) => a + b, 0));
+  private resizing = false;
   lineFilter = signal<LineFilter>('review');
   query = signal('');
   paymentOpen = signal(true);
@@ -423,15 +463,36 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
     return this.list().filter(x => (s === 'all' || x.verificationStatus === s)
       && (!q || `#${x.id} ${x.chainName} ${x.receiptNos} ${x.checkNo ?? ''}`.toLowerCase().includes(q)));
   });
+  /** The list grouped by the day the RA was made ("Tue, Dec 1, 2026"), with each day's count and CR total. */
   listGroups = computed(() => {
-    const groups: { label: string; items: RemittanceListItemDto[] }[] = [];
+    const groups: { label: string; items: RemittanceListItemDto[]; total: number }[] = [];
     for (const x of this.visibleList()) {
-      const days = this.daysAgo(x.createdAt), label = days === 0 ? 'Today' : days === 1 ? 'Yesterday' : 'Earlier';
+      const label = new Date(x.createdAt).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
       let g = groups.find(y => y.label === label);
-      if (!g) groups.push(g = { label, items: [] });
+      if (!g) groups.push(g = { label, items: [], total: 0 });
       g.items.push(x);
+      g.total += x.crTotal;
     }
     return groups;
+  });
+  /** Sum of the picked column / cells over the lines shown (signed as shown). */
+  sel = computed(() => {
+    const rows = this.rows(), col = this.selCol(), cells = this.selCells();
+    let sum = 0, n = 0, numeric = true;
+    if (col !== null) {
+      numeric = LINE_COLS[col].num;
+      for (const l of rows) { n++; if (numeric) sum += this.cellNum(l, col) ?? 0; }
+    } else if (cells.size) {
+      for (const l of rows) for (let k = 0; k < LINE_COLS.length; k++) {
+        if (!cells.has(`${l.id}:${k}`)) continue;
+        n++;
+        if (LINE_COLS[k].num) sum += this.cellNum(l, k) ?? 0; else numeric = false;
+      }
+    }
+    return {
+      value: n === 0 || !numeric ? '—' : this.money(Math.round(sum * 100) / 100),
+      hint: n === 0 ? 'Click a column or cell · Shift+click to add' : `${n} ${n === 1 ? 'cell' : 'cells'}${numeric ? '' : ' (non-numeric)'}`,
+    };
   });
 
   private navSub?: Subscription;
@@ -462,6 +523,7 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
   /** ↑ / ↓ move between the RAs of the list (not while typing). */
   @HostListener('window:keydown', ['$event'])
   onKey(e: KeyboardEvent) {
+    if (e.key === 'Escape' && this.historyOpen()) { this.historyOpen.set(false); return; }
     const tag = (e.target as HTMLElement)?.tagName;
     if (/INPUT|TEXTAREA|SELECT/.test(tag) || (e.target as HTMLElement)?.isContentEditable || e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
@@ -519,7 +581,9 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
       this.selCrId.set(first?.id ?? null);
       this.lineFilter.set(first && this.toFix(first) ? 'review' : 'all');
       this.query.set('');
-      this.paymentOpen.set(r.canEdit);
+      this.clearSel();
+      // Payment folds into its summary strip; it opens by itself while an editable RA still needs its deposit.
+      this.paymentOpen.set(r.canEdit && !r.deposit);
       this.historyOpen.set(false);
       this.addOpen.set(r.canEdit && !r.crs.length);
       this.removing.set(null);
@@ -692,11 +756,73 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
     const c = this.ra()?.crs.find(x => x.id === id);
     if (!c) return;
     this.selCrId.set(id);
-    this.selLineId.set(null);
+    this.clearSel();
     this.lineFilter.set(f ?? (this.toFix(c) ? 'review' : 'all'));
     this.query.set('');
     this.removing.set(null);
   }
+  setFilter(f: LineFilter) { this.lineFilter.set(f); this.clearSel(); }
+
+  // ── line table: column / cell picking (Sum), hover, resize — screen aid only ──
+  private clearSel() { this.selCol.set(null); this.selCells.set(new Set()); }
+  pickCol(k: number) {
+    if (this.resizing) return;
+    this.selCells.set(new Set());
+    this.selCol.set(this.selCol() === k ? null : k);
+  }
+  pickCell(id: number, k: number, e: MouseEvent) {
+    const key = `${id}:${k}`, cur = this.selCells();
+    this.selCol.set(null);
+    if (e.shiftKey || e.ctrlKey || e.metaKey) {
+      const n = new Set(cur);
+      if (n.has(key)) n.delete(key); else n.add(key);
+      this.selCells.set(n);
+    } else this.selCells.set(cur.size === 1 && cur.has(key) ? new Set() : new Set([key]));
+  }
+  headState(k: number) { return this.selCol() === k ? 'col' : this.hoverCol() === k ? 'hov' : null; }
+  cellState(id: number, k: number) {
+    return this.selCells().has(`${id}:${k}`) ? 'sel' : this.selCol() === k ? 'col' : this.hoverCol() === k ? 'hov' : null;
+  }
+  startResize(k: number, e: MouseEvent) {
+    e.preventDefault(); e.stopPropagation();
+    const x0 = e.clientX, w0 = this.colW()[k];
+    this.resizing = true;
+    const move = (ev: MouseEvent) => this.colW.update(w => w.map((x, i) => i === k ? Math.max(40, w0 + ev.clientX - x0) : x));
+    const up = () => {
+      setTimeout(() => this.resizing = false);
+      window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up);
+      document.body.style.cursor = '';
+      try { localStorage.setItem(WIDTHS_KEY, JSON.stringify(this.colW())); } catch { /* private mode */ }
+    };
+    window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+    document.body.style.cursor = 'col-resize';
+  }
+  private savedWidths(): number[] {
+    try {
+      const w = JSON.parse(localStorage.getItem(WIDTHS_KEY) ?? 'null');
+      if (Array.isArray(w) && w.length === LINE_COLS.length && w.every(x => typeof x === 'number' && x >= 40)) return w;
+    } catch { /* ignore */ }
+    return LINE_COLS.map(c => c.w);
+  }
+  /** A cell's number as shown (null = blank / not numeric). */
+  private cellNum(l: RemittanceLineDto, k: number): number | null {
+    switch (k) {
+      case 5: return l.gross;
+      case 6: return l.systemTotal;
+      case 7: return this.neg(this.dedTotal(l));
+      case 8: return l.net;
+      case 9: return this.variance(l);
+      case 10: return this.rfcAr(l);
+      case 11: return this.otherReceipts(l);
+      case 12: return l.openBalance;
+      case 13: return this.overBy(l);
+      default: return null;
+    }
+  }
+  depLabel(accountId: number | null, bank?: string | null) {
+    return this.accounts().find(a => a.id === accountId)?.label ?? bank ?? '—';
+  }
+  hasPostings(c: RemittanceCrDto) { return c.homsPostings.some(p => p.status !== 'Cancelled'); }
 
   openPayment() { this.paymentOpen.set(true); }
 
@@ -728,6 +854,8 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
   custDiff(l: RemittanceLineDto) { return !!l.systemCustKey && l.systemCustKey !== l.custKey; }
   dateDiff(l: RemittanceLineDto) { return !!l.systemDocDate && !!l.docDate && l.systemDocDate !== l.docDate; }
   dedTotal(l: RemittanceLineDto) { return l.cewt + l.rfcBoRtv + l.other; }
+  /** Deductions are shown negative (they reduce the gross to the net). */
+  neg(n: number) { return n ? -n : 0; }
   dedTip(l: RemittanceLineDto) {
     return l.deductions.length
       ? l.deductions.map(x => `${DEDUCTION_TYPES.find(t => t.value === x.type)?.label ?? x.type} ${this.money(x.amount)}`
@@ -739,12 +867,14 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
   }
   /** Gross (RA) − System; null when the invoice isn't in HOMSys. */
   variance(l: RemittanceLineDto) { return l.systemTotal === null ? null : Math.round((l.gross - l.systemTotal) * 100) / 100; }
-  /** Recon columns: System − RFC (A/R) − Other receipts = Open balance; Over by = what the RA applies beyond it. */
+  /** Recon columns, signed as in A/R: System + RFC (A/R, negative) − Other receipts = Open balance;
+   *  Over by = Open balance − what the RA applies (negative = the RA pays more than is open). */
   private r2(n: number) { return Math.round(n * 100) / 100; }
+  rfcAr(l: RemittanceLineDto) { return l.systemTotal === null || !l.systemRfc ? 0 : -l.systemRfc; }
   rfcDiffers(l: RemittanceLineDto) { return l.systemTotal !== null && Math.abs(l.rfcBoRtv - (l.systemRfc ?? 0)) > 0.01; }
   rfcTip(l: RemittanceLineDto) {
     if (l.systemTotal === null) return undefined;
-    const list = (l.rfcs ?? []).map(x => `${x.rfcNo ? 'RFC ' + x.rfcNo : 'RFC (no. not synced yet)'}${x.rfcDate ? ' ' + this.shortDate(x.rfcDate) : ''} ${this.money(x.amount)}`).join(', ');
+    const list = (l.rfcs ?? []).map(x => `${x.rfcNo ? 'RFC ' + x.rfcNo : 'RFC (no. not synced yet)'}${x.rfcDate ? ' ' + this.shortDate(x.rfcDate) : ''} ${this.money(-x.amount)}`).join(', ');
     return (list || 'No RFC posted in A/R') + ` — the RA deducts RFC/BO/RTV ${this.money(l.rfcBoRtv)}`;
   }
   otherReceipts(l: RemittanceLineDto) {
@@ -754,8 +884,8 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
   }
   overBy(l: RemittanceLineDto) {
     if (l.openBalance === null) return null;
-    const v = this.r2(l.net + l.cewt + l.other - l.openBalance);
-    return v > 0.005 ? v : 0;
+    const v = this.r2(l.openBalance - (l.net + l.cewt + l.other));
+    return v < -0.005 ? v : 0;
   }
   /** Labels that explain themselves on hover. */
   readonly birTip = "BIR series in the RA Excel; the invoice no. comes from HOMS's BIR files (B1)";
@@ -773,14 +903,14 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
       return `RA ${this.money(l.gross)} = invoice ${this.money(l.systemTotal)} without its 12% VAT — short ${this.money(l.systemTotal - l.gross)}`;
     if (f === 'RfcDiff')
       return `The RA deducts RFC/BO/RTV ${this.money(l.rfcBoRtv)}; RFCs posted in BMS: `
-        + (l.rfcs?.length ? `${l.rfcs.length} RFC${l.rfcs.length === 1 ? '' : 's'}, total ` : '') + this.money(l.systemRfc ?? 0)
-        + (l.rfcs?.length ? ' — ' + l.rfcs.map(x => `${x.rfcNo ? 'RFC ' + x.rfcNo : 'RFC (no. not synced yet)'}${x.rfcDate ? ' ' + this.shortDate(x.rfcDate) : ''} ${this.money(x.amount)}`).join(', ') : '')
+        + (l.rfcs?.length ? `${l.rfcs.length} RFC${l.rfcs.length === 1 ? '' : 's'}, total ` : '') + this.money(-(l.systemRfc ?? 0))
+        + (l.rfcs?.length ? ' — ' + l.rfcs.map(x => `${x.rfcNo ? 'RFC ' + x.rfcNo : 'RFC (no. not synced yet)'}${x.rfcDate ? ' ' + this.shortDate(x.rfcDate) : ''} ${this.money(-x.amount)}`).join(', ') : '')
         + ' — the line is applied, but its OR stays out of HOMS A/R until each return is linked to its RFC: posted in HOMS and'
         + ' tagged by the CNC Verifier (PDC › Returns awaiting RFC), or linked by itself when one of the same amount is there';
     if (f === 'OverBalance' && l.openBalance !== null)
       return `Open balance ${this.money(l.openBalance)}, less than the net ${this.money(l.net)}`
         + (l.appliedElsewhere ? ` — already applied: ${l.appliedElsewhere}` : '')
-        + (l.systemRfc ? ` — RFCs posted in BMS: ${this.money(l.systemRfc)}` : '');
+        + (l.systemRfc ? ` — RFCs posted in BMS: ${this.money(-l.systemRfc)}` : '');
     return undefined;
   }
   private money(n: number) { return n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -790,7 +920,7 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
     if (!nos.length) return l.rfcs?.length ? 'RFC # not synced yet' : 'no RFC posted';
     return `${nos.length} RFC${nos.length === 1 ? '' : 's'}: ` + nos.slice(0, 2).join(', ') + (nos.length > 2 ? ` +${nos.length - 2}` : '');
   }
-  private shortDate(iso: string) { const [y, m, d] = iso.split('-'); return `${m}/${d}/${y.slice(2)}`; }
+  private shortDate(iso: string) { const [y, m, d] = iso.slice(0, 10).split('-'); return `${m}/${d}/${y}`; }
   private fullDate(iso: string | null) { if (!iso) return null; const [y, m, d] = iso.slice(0, 10).split('-'); return `${m}/${d}/${y}`; }
   /** The lines shown (current filter + search) as an Excel sheet, one row per line, with the full check text and RFC #s. */
   exportLines(c: RemittanceCrDto) {
@@ -802,10 +932,10 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
       'RFC #s', 'Other receipts (who)', 'Deduction details', 'With TTC'];
     const rows = this.rows().map(l => [
       l.rowNo, l.docNo || null, l.birSeries, l.siteCode ?? l.whseNo, l.custKey, l.systemCustKey, l.systemCustName, this.fullDate(l.docDate), this.fullDate(l.systemDocDate),
-      l.gross, l.systemTotal, l.cewt, l.rfcBoRtv, l.other, this.dedTotal(l), l.net, this.variance(l),
-      l.systemTotal === null ? null : (l.systemRfc ?? 0), this.otherReceipts(l), l.openBalance, this.overBy(l),
+      l.gross, l.systemTotal, this.neg(l.cewt), this.neg(l.rfcBoRtv), this.neg(l.other), this.neg(this.dedTotal(l)), l.net, this.variance(l),
+      l.systemTotal === null ? null : this.rfcAr(l), this.otherReceipts(l), l.openBalance, this.overBy(l),
       l.flags.length ? l.flags.map(f => this.flagLabel(f)).join(' · ') : l.exVat ? 'Matched (ex-VAT)' : 'Matched',
-      (l.rfcs ?? []).map(x => `${x.rfcNo || '(no. not synced)'} (${x.rfcDate ? this.shortDate(x.rfcDate) + ', ' : ''}${this.money(x.amount)})`).join(', '),
+      (l.rfcs ?? []).map(x => `${x.rfcNo || '(no. not synced)'} (${x.rfcDate ? this.shortDate(x.rfcDate) + ', ' : ''}${this.money(-x.amount)})`).join(', '),
       l.appliedElsewhere ?? '',
       l.deductions.length ? this.dedTip(l) : '',
       l.ttc ? 'T' : '',
@@ -832,7 +962,7 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
     const d = new Date(iso), days = this.daysAgo(iso);
     if (days === 0) return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
     if (days < 7) return d.toLocaleDateString('en-US', { weekday: 'short' });
-    return d.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: '2-digit' });
+    return d.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
   }
 
   private blankHeader() {
