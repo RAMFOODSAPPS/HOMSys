@@ -275,6 +275,10 @@ const SOFT_FLAGS: RemittanceFlag[] = ['RfcDiff'];
                       <th>Row</th><th>Invoice</th><th>Branch</th><th>Customer</th><th>Date</th>
                       <th class="num">Gross (RA)</th><th class="num">System</th><th class="num">Deductions</th><th class="num">Net</th>
                       <th class="num" pTooltip="Gross (RA) − System: 0.00 = they match; negative = the RA shows less than RAM's invoice">Variance</th>
+                      <th class="num" pTooltip="RFCs posted on the invoice in HOMS A/R (red when it differs from the RA's RFC/BO/RTV)">RFC (A/R)</th>
+                      <th class="num" pTooltip="Other live receipts already on the invoice (drafts included)">Other receipts</th>
+                      <th class="num" pTooltip="What this CR may still apply = System − RFC (A/R) − Other receipts">Open balance</th>
+                      <th class="num" pTooltip="Net + CEWT + Other − Open balance: what the RA pays beyond the open balance (returns excluded; the RFC settles them)">Over by</th>
                       <th>Check
                         <button type="button" class="ra-xls" [disabled]="!rows().length" (click)="exportLines(c)"
                           pTooltip="Export the lines shown to Excel" tooltipPosition="left"><i class="pi pi-file-excel"></i> Export</button></th>
@@ -294,6 +298,10 @@ const SOFT_FLAGS: RemittanceFlag[] = ['RfcDiff'];
                           <td class="mono num dim" [pTooltip]="dedTip(l)">{{ dedTotal(l) ? (dedTotal(l) | number:'1.2-2') : '—' }}</td>
                           <td class="mono num">{{ l.net | number:'1.2-2' }}</td>
                           <td class="mono num" [class.bad]="!!variance(l)" [class.dim]="variance(l) === 0">{{ variance(l) === null ? '—' : (variance(l) | number:'1.2-2') }}</td>
+                          <td class="mono num" [class.bad]="rfcDiffers(l)" [class.dim]="!l.systemRfc" [pTooltip]="rfcTip(l)">{{ l.systemTotal === null ? '—' : l.systemRfc ? (l.systemRfc | number:'1.2-2') : '—' }}</td>
+                          <td class="mono num" [class.dim]="!otherReceipts(l)" [pTooltip]="l.appliedElsewhere ?? undefined">{{ otherReceipts(l) ? (otherReceipts(l) | number:'1.2-2') : '—' }}</td>
+                          <td class="mono num">{{ l.openBalance === null ? '—' : (l.openBalance | number:'1.2-2') }}</td>
+                          <td class="mono num" [class.bad]="!!overBy(l)" [class.dim]="!overBy(l)">{{ overBy(l) ? (overBy(l) | number:'1.2-2') : '—' }}</td>
                           <td class="nowrap">
                             @if (!l.flags.length) { <span class="tone-ok" [pTooltip]="l.exVat ? exVatTip(l) : undefined">Matched@if (l.exVat) { (ex-VAT)}</span> }
                             @for (f of l.flags; track f; let last = $last) {
@@ -731,6 +739,24 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
   }
   /** Gross (RA) − System; null when the invoice isn't in HOMSys. */
   variance(l: RemittanceLineDto) { return l.systemTotal === null ? null : Math.round((l.gross - l.systemTotal) * 100) / 100; }
+  /** Recon columns: System − RFC (A/R) − Other receipts = Open balance; Over by = what the RA applies beyond it. */
+  private r2(n: number) { return Math.round(n * 100) / 100; }
+  rfcDiffers(l: RemittanceLineDto) { return l.systemTotal !== null && Math.abs(l.rfcBoRtv - (l.systemRfc ?? 0)) > 0.01; }
+  rfcTip(l: RemittanceLineDto) {
+    if (l.systemTotal === null) return undefined;
+    const list = (l.rfcs ?? []).map(x => `${x.rfcNo ? 'RFC ' + x.rfcNo : 'RFC (no. not synced yet)'}${x.rfcDate ? ' ' + this.shortDate(x.rfcDate) : ''} ${this.money(x.amount)}`).join(', ');
+    return (list || 'No RFC posted in A/R') + ` — the RA deducts RFC/BO/RTV ${this.money(l.rfcBoRtv)}`;
+  }
+  otherReceipts(l: RemittanceLineDto) {
+    if (l.systemTotal === null || l.openBalance === null) return null;
+    const v = this.r2(l.systemTotal - (l.systemRfc ?? 0) - l.openBalance);
+    return Math.abs(v) < 0.005 ? 0 : v;
+  }
+  overBy(l: RemittanceLineDto) {
+    if (l.openBalance === null) return null;
+    const v = this.r2(l.net + l.cewt + l.other - l.openBalance);
+    return v > 0.005 ? v : 0;
+  }
   /** Labels that explain themselves on hover. */
   readonly birTip = "BIR series in the RA Excel; the invoice no. comes from HOMS's BIR files (B1)";
   /** Puregold shows invoices without VAT (user 2026-11-25): it's a match; the VAT stays open on the invoice. */
@@ -771,20 +797,22 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
     const r = this.ra();
     if (!r) return;
     const headers = ['Row', 'Invoice', 'BIR series', 'Branch', 'Cust key (RA)', 'Cust key (system)', 'Customer', 'Date (RA)', 'Date (system)',
-      'Gross (RA)', 'System', 'CEWT', 'RFC/BO/RTV', 'Other', 'Deductions', 'Net', 'Variance', 'Check',
-      'RFCs posted in BMS', 'RFC #s', 'Deduction details', 'With TTC'];
+      'Gross (RA)', 'System', 'CEWT', 'RFC/BO/RTV', 'Other', 'Deductions', 'Net', 'Variance',
+      'RFC (A/R)', 'Other receipts', 'Open balance', 'Over by', 'Check',
+      'RFC #s', 'Other receipts (who)', 'Deduction details', 'With TTC'];
     const rows = this.rows().map(l => [
       l.rowNo, l.docNo || null, l.birSeries, l.siteCode ?? l.whseNo, l.custKey, l.systemCustKey, l.systemCustName, this.fullDate(l.docDate), this.fullDate(l.systemDocDate),
       l.gross, l.systemTotal, l.cewt, l.rfcBoRtv, l.other, this.dedTotal(l), l.net, this.variance(l),
+      l.systemTotal === null ? null : (l.systemRfc ?? 0), this.otherReceipts(l), l.openBalance, this.overBy(l),
       l.flags.length ? l.flags.map(f => this.flagLabel(f)).join(' · ') : l.exVat ? 'Matched (ex-VAT)' : 'Matched',
-      l.systemRfc,
       (l.rfcs ?? []).map(x => `${x.rfcNo || '(no. not synced)'} (${x.rfcDate ? this.shortDate(x.rfcDate) + ', ' : ''}${this.money(x.amount)})`).join(', '),
+      l.appliedElsewhere ?? '',
       l.deductions.length ? this.dedTip(l) : '',
       l.ttc ? 'T' : '',
     ]);
     const view = this.lineFilter() === 'review' ? 'needs review' : this.lineFilter() === 'ok' ? 'matched' : '';
     const name = `RA ${r.id} ${r.chainName || ''} - CR ${c.receiptNo || c.id}` + (view ? ` (${view})` : '') + (this.query().trim() ? ' (search)' : '');
-    this.exporter.exportExcelRows(name.replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim(), 'Lines', headers, rows, [9, 10, 11, 12, 13, 14, 15, 16, 18]);
+    this.exporter.exportExcelRows(name.replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim(), 'Lines', headers, rows, [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
   }
   homsText(p: HomsPostingDto) {
     const name = `HOMS ${p.kind}${p.docNo ? ' ' + p.docNo : ''}`;
