@@ -50,7 +50,8 @@ const LINE_COLS: { label: string; num: boolean; w: number; tip?: string }[] = [
   { label: 'RFC (A/R)', num: true, w: 96, tip: "RFCs posted on the invoice in HOMS A/R, negative as in A/R (red when they differ from the RA's RFC/BO/RTV)" },
   { label: 'Other receipts', num: true, w: 110, tip: 'Other live receipts already on the invoice (drafts included)' },
   { label: 'Open balance', num: true, w: 108, tip: 'What this CR may still apply = System + RFC (A/R) − Other receipts' },
-  { label: 'Over by', num: true, w: 96, tip: 'Open balance − what the RA applies (Net + CEWT + Other): negative = the RA pays more than A/R has open (returns excluded; their RFC settles them)' },
+  { label: 'Expected amt.', num: true, w: 108, tip: 'The Net the Excel should show for this invoice: Open balance − CEWT − Other (returns excluded; their RFC settles them)' },
+  { label: 'Over by', num: true, w: 96, tip: 'Expected amt. − Net (= Open balance − what the RA applies): negative = the RA pays more than A/R has open (returns excluded; their RFC settles them)' },
   { label: 'Check', num: false, w: 380 },
 ];
 const WIDTHS_KEY = 'ra-line-widths-v1';
@@ -290,7 +291,7 @@ const WIDTHS_KEY = 'ra-line-widths-v1';
                     @for (h of lineCols; track h.label; let k = $index) {
                       <th [class.num]="h.num" [attr.data-c]="headState(k)" (mouseenter)="hoverCol.set(k)" (click)="pickCol(k)"
                         [pTooltip]="h.tip" tooltipPosition="top" [showDelay]="400">
-                        @if (k === 14) {
+                        @if (k === 15) {
                           <span class="ra-th-chk">Check<button type="button" class="ra-xls" [disabled]="!rows().length" (click)="$event.stopPropagation(); exportLines(c)"
                             pTooltip="Export the lines shown to Excel" tooltipPosition="left"><i class="pi pi-file-excel"></i> Export</button></span>
                         } @else { {{ h.label }} }
@@ -317,8 +318,9 @@ const WIDTHS_KEY = 'ra-line-widths-v1';
                         <td class="mono num" [class.bad]="rfcDiffers(l)" [class.dim]="!rfcAr(l)" [pTooltip]="rfcTip(l)" [attr.data-c]="cellState(l.id, 10)" (mouseenter)="hoverCol.set(10)" (click)="pickCell(l.id, 10, $event)">{{ rfcAr(l) ? (rfcAr(l) | number:'1.2-2') : '—' }}</td>
                         <td class="mono num" [class.dim]="!otherReceipts(l)" [pTooltip]="l.appliedElsewhere ?? undefined" [attr.data-c]="cellState(l.id, 11)" (mouseenter)="hoverCol.set(11)" (click)="pickCell(l.id, 11, $event)">{{ otherReceipts(l) ? (otherReceipts(l) | number:'1.2-2') : '—' }}</td>
                         <td class="mono num" [attr.data-c]="cellState(l.id, 12)" (mouseenter)="hoverCol.set(12)" (click)="pickCell(l.id, 12, $event)">{{ l.openBalance === null ? '—' : (l.openBalance | number:'1.2-2') }}</td>
-                        <td class="mono num" [class.bad]="!!overBy(l)" [class.dim]="!overBy(l)" [attr.data-c]="cellState(l.id, 13)" (mouseenter)="hoverCol.set(13)" (click)="pickCell(l.id, 13, $event)">{{ overBy(l) ? (overBy(l) | number:'1.2-2') : '—' }}</td>
-                        <td [attr.data-c]="cellState(l.id, 14)" (mouseenter)="hoverCol.set(14)" (click)="pickCell(l.id, 14, $event)">
+                        <td class="mono num strong" [attr.data-c]="cellState(l.id, 13)" (mouseenter)="hoverCol.set(13)" (click)="pickCell(l.id, 13, $event)">{{ expectedAmt(l) === null ? '—' : (expectedAmt(l) | number:'1.2-2') }}</td>
+                        <td class="mono num" [class.bad]="!!overBy(l)" [class.dim]="!overBy(l)" [attr.data-c]="cellState(l.id, 14)" (mouseenter)="hoverCol.set(14)" (click)="pickCell(l.id, 14, $event)">{{ overBy(l) ? (overBy(l) | number:'1.2-2') : '—' }}</td>
+                        <td [attr.data-c]="cellState(l.id, 15)" (mouseenter)="hoverCol.set(15)" (click)="pickCell(l.id, 15, $event)">
                           @if (!l.flags.length) { <span class="tone-ok" [pTooltip]="l.exVat ? exVatTip(l) : undefined">Matched@if (l.exVat) { (ex-VAT)}</span> }
                           @for (f of l.flags; track f; let last = $last) {
                             <span [class]="'tone-' + flagTone(f)" [pTooltip]="flagTip(l, f)">{{ flagLabel(f, l) }}@if (f === 'RfcDiff') { <span class="rfc-nos">({{ rfcNos(l) }})</span> }</span>@if (!last) { <span class="dim"> · </span> }
@@ -815,7 +817,8 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
       case 10: return this.rfcAr(l);
       case 11: return this.otherReceipts(l);
       case 12: return l.openBalance;
-      case 13: return this.overBy(l);
+      case 13: return this.expectedAmt(l);
+      case 14: return this.overBy(l);
       default: return null;
     }
   }
@@ -889,6 +892,8 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
     const v = this.r2(l.systemTotal - (l.systemRfc ?? 0) - l.openBalance);
     return Math.abs(v) < 0.005 ? 0 : v;
   }
+  /** The Net the Excel should show: Open balance − CEWT − Other (null when the invoice isn't in HOMSys). */
+  expectedAmt(l: RemittanceLineDto) { return l.openBalance === null ? null : this.r2(l.openBalance - l.cewt - l.other); }
   overBy(l: RemittanceLineDto) {
     if (l.openBalance === null) return null;
     const v = this.r2(l.openBalance - (l.net + l.cewt + l.other));
@@ -935,12 +940,12 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
     if (!r) return;
     const headers = ['Row', 'Invoice', 'BIR series', 'Branch', 'Cust key (RA)', 'Cust key (system)', 'Customer', 'Date (RA)', 'Date (system)',
       'Gross (RA)', 'System', 'CEWT', 'RFC/BO/RTV', 'Other', 'Deductions', 'Net', 'Variance',
-      'RFC (A/R)', 'Other receipts', 'Open balance', 'Over by', 'Check',
+      'RFC (A/R)', 'Other receipts', 'Open balance', 'Expected amt.', 'Over by', 'Check',
       'RFC #s', 'Other receipts (who)', 'Deduction details', 'With TTC'];
     const rows = this.rows().map(l => [
       l.rowNo, l.docNo || null, l.birSeries, l.siteCode ?? l.whseNo, l.custKey, l.systemCustKey, l.systemCustName, this.fullDate(l.docDate), this.fullDate(l.systemDocDate),
       l.gross, l.systemTotal, this.neg(l.cewt), this.neg(l.rfcBoRtv), this.neg(l.other), this.neg(this.dedTotal(l)), l.net, this.variance(l),
-      l.systemTotal === null ? null : this.rfcAr(l), this.otherReceipts(l), l.openBalance, this.overBy(l),
+      l.systemTotal === null ? null : this.rfcAr(l), this.otherReceipts(l), l.openBalance, this.expectedAmt(l), this.overBy(l),
       l.flags.length ? l.flags.map(f => this.flagLabel(f, l)).join(' · ') : l.exVat ? 'Matched (ex-VAT)' : 'Matched',
       (l.rfcs ?? []).map(x => `${x.rfcNo || '(no. not synced)'} (${x.rfcDate ? this.shortDate(x.rfcDate) + ', ' : ''}${this.money(-x.amount)})`).join(', '),
       l.appliedElsewhere ?? '',
@@ -949,7 +954,7 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
     ]);
     const view = this.lineFilter() === 'review' ? 'needs review' : this.lineFilter() === 'ok' ? 'matched' : '';
     const name = `RA ${r.id} ${r.chainName || ''} - CR ${c.receiptNo || c.id}` + (view ? ` (${view})` : '') + (this.query().trim() ? ' (search)' : '');
-    this.exporter.exportExcelRows(name.replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim(), 'Lines', headers, rows, [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+    this.exporter.exportExcelRows(name.replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim(), 'Lines', headers, rows, [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
   }
   homsText(p: HomsPostingDto) {
     const name = `HOMS ${p.kind}${p.docNo ? ' ' + p.docNo : ''}`;
