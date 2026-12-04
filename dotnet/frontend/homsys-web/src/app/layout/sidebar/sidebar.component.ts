@@ -269,7 +269,7 @@ import { LayoutService } from '../../core/services/layout.service';
             </a>
           </li>
         }
-        @if (auth.isAdmin() || auth.hasPermission('collections-encode') || auth.hasPermission('collections-verify') || auth.hasPermission('collections-manage') || auth.hasPermission('collections-view')) {
+        @if (auth.isAdmin() || auth.hasPermission('collections-encode') || auth.hasPermission('collections-verify') || auth.hasPermission('collections-manage') || auth.hasPermission('collections-view') || auth.hasPermission('collections-ra-adjust')) {
           <li class="menu-group">Collections</li>
           @if (auth.isAdmin() || auth.hasPermission('collections-encode')) {
             <li>
@@ -279,11 +279,19 @@ import { LayoutService } from '../../core/services/layout.service';
               </a>
             </li>
           }
-          @if (auth.isAdmin() || auth.hasPermission('collections-ra-encode') || auth.hasPermission('collections-verify') || auth.hasPermission('collections-manage')) {
+          @if (auth.isAdmin() || auth.hasPermission('collections-ra-encode') || auth.hasPermission('collections-verify') || auth.hasPermission('collections-manage') || auth.hasPermission('collections-ra-adjust')) {
             <li>
               <a routerLink="/collections/remittance" routerLinkActive="active" (click)="onNavClick()">
                 <i class="pi pi-file-import"></i>
                 <span>Remittance Advice</span>
+              </a>
+            </li>
+          }
+          @if (auth.isAdmin() || auth.hasPermission('collections-ra-adjust') || auth.hasPermission('collections-manage')) {
+            <li>
+              <a routerLink="/collections/ra-adjustments" routerLinkActive="active" (click)="onNavClick()">
+                <i class="pi pi-sliders-h"></i>
+                <span>For adjustment</span>
               </a>
             </li>
           }

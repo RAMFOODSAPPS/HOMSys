@@ -30,7 +30,8 @@ public record RemittanceLineDto(
     int? PostedInvoiceId, decimal? SystemTotal, decimal? SystemRfc, string? SystemCustKey, string? SystemCustName, DateOnly? SystemDocDate,
     List<string> Flags, bool Applied,
     decimal? OpenBalance = null, string? AppliedElsewhere = null, List<RemittanceRfcDto>? Rfcs = null,
-    bool DocNoFromBir = false, bool ExVat = false, bool Ttc = false);
+    bool DocNoFromBir = false, bool ExVat = false, bool Ttc = false,
+    string? AdjustStatus = null, string? AdjustRemark = null, int? AdjustmentId = null, decimal? AcceptedAmount = null);
 
 /// <summary>Desk: HOMS DEPTCODE from the Excel (32 Luzon, 31 VisMin). ExcelFile = the RA Excel attachment.
 /// Deductions = the RA's CEWT + RFC/BO/RTV + other: they stay open on the invoices in HOMS A/R (as the Auto OR) and go into
@@ -39,7 +40,8 @@ public record RemittanceCrDto(
     int Id, string ReceiptNo, int? DcrNo, DateOnly ReceiptDate, int? Desk, string? DeskLabel, decimal Amount,
     decimal Applied, decimal Deductions, decimal Unapplied, string VerificationStatus, string PaymentStatus,
     CollectionAttachmentDto? ExcelFile, List<CollectionAttachmentDto> Attachments, List<RemittanceLineDto> Lines,
-    List<string> Missing, List<HomsPostingDto> HomsPostings);
+    List<string> Missing, List<HomsPostingDto> HomsPostings,
+    RemittanceAdjustmentDto? OpenAdjustment = null, List<RemittanceAdjustmentDto>? Adjustments = null, decimal Excess = 0);
 
 public record RemittanceDto(
     int Id, int SiteId, string SiteCode, string ChainName, string PaymentMode, string? Bank, string? CheckNo, DateOnly? CheckDate,
@@ -48,3 +50,26 @@ public record RemittanceDto(
     string CreatedBy, DateTime CreatedAt, DateTime? SubmittedAt, DateTime? VerifiedAt, string? VerifiedBy,
     decimal CrTotal, List<RemittanceCrDto> Crs, List<CollectionHistoryDto> History, List<string> Missing,
     bool CanEdit, bool CanSubmit, bool CanVerify, bool CanVoid);
+
+// ── Escalate for adjustment (user 2026-12-03) ─────────────────────────────
+
+/// <summary>Remark = a RemittanceAdjustRemarks code.</summary>
+public record EscalateLineDto(int LineId, string Remark);
+
+public record EscalateAdjustmentDto(List<EscalateLineDto> Lines, string? Note);
+
+public record AdjustmentDecisionDto(string? Comment);
+
+public record RemittanceAdjustmentLineDto(
+    int? LineId, int RowNo, int DocNo, string CustKey, string? CustName, List<string> Flags, decimal Net, decimal? OpenBalance,
+    decimal? Expected, string Remark, string RemarkLabel);
+
+/// <summary>Status: ForCnc, ForFinance, Approved, Rejected, Cancelled. Can*: what the caller may do now.</summary>
+public record RemittanceAdjustmentDto(
+    int Id, int RemittanceId, int CollectionId, string ReceiptNo, string ChainName, string Status, string? Note,
+    string RequestedBy, DateTime RequestedAt, string? CncBy, DateTime? CncAt, string? CncComment,
+    string? FinanceBy, DateTime? FinanceAt, string? FinanceComment, string? ClosedBy, DateTime? ClosedAt, string? CloseReason,
+    decimal Net, decimal Expected, List<RemittanceAdjustmentLineDto> Lines,
+    bool CanApproveCnc, bool CanApproveFinance, bool CanReject, bool CanCancel);
+
+public record RemittanceAdjustRemarkDto(string Code, string Label);

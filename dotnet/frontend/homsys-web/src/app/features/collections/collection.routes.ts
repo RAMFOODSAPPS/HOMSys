@@ -36,9 +36,17 @@ export const collectionRoutes: Routes = [
   {
     path: 'remittance',
     // Remittance Advice (NKA): the Custodian Verifier encodes; finance opens it to verify / return it as a whole.
-    data: { permission: ['collections-ra-encode', 'collections-verify', 'collections-manage'] },
+    // + the CNC Manager (collections-ra-adjust), who signs the 1st stage of an "Escalate for adjustment".
+    data: { permission: ['collections-ra-encode', 'collections-verify', 'collections-manage', 'collections-ra-adjust'] },
     loadComponent: () =>
       import('./remittance-page/remittance-page.component').then(m => m.RemittancePageComponent)
+  },
+  {
+    path: 'ra-adjustments',
+    // RA lines escalated for adjustment: CNC Manager approves, then the Finance Manager.
+    data: { permission: ['collections-ra-adjust', 'collections-manage'] },
+    loadComponent: () =>
+      import('./ra-adjustments-page/ra-adjustments-page.component').then(m => m.RaAdjustmentsPageComponent)
   },
   {
     path: 'verify',

@@ -203,6 +203,38 @@ export interface RemittanceLineDto {
   docNoFromBir: boolean; exVat: boolean;
   /** "With TTC" = T: the CEWIT goes on the OR (DR 10507, A/R credited net + CEWIT). */
   ttc: boolean;
+  /** "Escalate for adjustment": 'Pending' while its request waits, 'Approved' once accepted (applied anyway);
+   *  adjustRemark = a remark code; acceptedAmount = what an accepted line applies (min(Net, Expected amt.)). */
+  adjustStatus: 'Pending' | 'Approved' | null; adjustRemark: string | null; adjustmentId: number | null; acceptedAmount: number | null;
+}
+
+export type RemittanceAdjustmentStatus = 'ForCnc' | 'ForFinance' | 'Approved' | 'Rejected' | 'Cancelled';
+export const ADJUST_STATUS_LABELS: Record<RemittanceAdjustmentStatus, string> = {
+  ForCnc: 'For CNC Manager', ForFinance: 'For Finance Manager', Approved: 'Approved', Rejected: 'Rejected', Cancelled: 'Cancelled',
+};
+/** The encoder's reasons for accepting a line (user 2026-12-03); the server holds the same list. */
+export const ADJUST_REMARKS: { code: string; label: string }[] = [
+  { code: 'OVERPAYMENT', label: 'Overpayment – on-account' },
+  { code: 'NEXT_RA', label: 'Chain to deduct in next RA' },
+  { code: 'WRONG_INVOICE', label: 'RFC on wrong invoice' },
+  { code: 'RFC_NOT_ISSUED', label: 'RFC/RTV not yet issued' },
+];
+export const adjustRemarkLabel = (code: string | null | undefined) => ADJUST_REMARKS.find(r => r.code === code)?.label ?? code ?? '';
+
+export interface RemittanceAdjustmentLineDto {
+  lineId: number | null; rowNo: number; docNo: number; custKey: string; custName: string | null; flags: RemittanceFlag[];
+  net: number; openBalance: number | null; expected: number | null; remark: string; remarkLabel: string;
+}
+
+/** A request of ticked lines: CNC Manager → Finance Manager. can*: what the signed-in user may do now. */
+export interface RemittanceAdjustmentDto {
+  id: number; remittanceId: number; collectionId: number; receiptNo: string; chainName: string;
+  status: RemittanceAdjustmentStatus; note: string | null;
+  requestedBy: string; requestedAt: string; cncBy: string | null; cncAt: string | null; cncComment: string | null;
+  financeBy: string | null; financeAt: string | null; financeComment: string | null;
+  closedBy: string | null; closedAt: string | null; closeReason: string | null;
+  net: number; expected: number; lines: RemittanceAdjustmentLineDto[];
+  canApproveCnc: boolean; canApproveFinance: boolean; canReject: boolean; canCancel: boolean;
 }
 
 /** kind: what the file is (see ATTACHMENT_KINDS); note: a short label. */
@@ -226,6 +258,8 @@ export interface RemittanceCrDto {
   applied: number; deductions: number; unapplied: number; verificationStatus: string; paymentStatus: string;
   excelFile: CollectionAttachmentDto | null; attachments: CollectionAttachmentDto[]; lines: RemittanceLineDto[];
   missing: string[]; homsPostings: HomsPostingDto[];
+  /** The request waiting for approval (one per CR), every request (latest first), and what accepted lines leave unapplied. */
+  openAdjustment: RemittanceAdjustmentDto | null; adjustments: RemittanceAdjustmentDto[]; excess: number;
 }
 
 export interface RemittanceDto {

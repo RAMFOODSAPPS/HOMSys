@@ -13,7 +13,7 @@ namespace HOMSys.Infrastructure.Collections;
 /// Invoice balances are computed here from the SL-mirrored PostedInvoices — never from arof4win.
 /// </summary>
 public partial class CollectionService(AppDbContext db, IAttachmentStore store, BankMatchService matcher, HomsPostingService homs,
-    InvoiceSyncRequestService invoiceRequests, IConfiguration config, RfcFollowUpService rfcLinks)
+    InvoiceSyncRequestService invoiceRequests, IConfiguration config, RfcFollowUpService rfcLinks, NotificationService notifications)
 {
     public const long MaxAttachmentBytes = 10 * 1024 * 1024;
     private const int MaxAttachments = 20;

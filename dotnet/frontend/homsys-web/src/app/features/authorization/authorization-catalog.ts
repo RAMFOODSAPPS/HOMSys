@@ -62,8 +62,9 @@ export const AUTH_MODULES: AuthModule[] = [
     pages: [
       { key: 'collections-encode',    icon: 'pi-wallet',        pages: ['New Collection', 'Collections'] },
       { key: 'collections-verify',    icon: 'pi-check-square',  pages: ['Verification Queue'] },
-      { key: 'collections-manage',    icon: 'pi-building-columns', pages: ['Bank Statements', 'Collections Dashboard', 'Returns awaiting RFC'] },
+      { key: 'collections-manage',    icon: 'pi-building-columns', pages: ['Bank Statements', 'Collections Dashboard', 'Returns awaiting RFC', 'For adjustment'] },
       { key: 'collections-ra-encode', icon: 'pi-file-import',   pages: ['Remittance Advice'] },
+      { key: 'collections-ra-adjust', icon: 'pi-sliders-h',     pages: ['For adjustment', 'Remittance Advice'] },
       { key: 'collections-view',      icon: 'pi-eye',           pages: ['Collections'] },
       { key: 'pdc-view',              icon: 'pi-calendar-clock', pages: ['PDC Monitor'] },
       { key: 'pdc-confirm',           icon: 'pi-verified',      pages: ['Returns awaiting RFC'] },

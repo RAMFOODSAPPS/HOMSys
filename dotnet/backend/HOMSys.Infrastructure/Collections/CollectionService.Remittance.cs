@@ -47,7 +47,8 @@ public partial class CollectionService
     /// <summary>No flags but soft ones (RfcDiff): the line matches its invoice, so it's applied to the CR.</summary>
     private static bool IsClear(string flags) => Split(flags).All(RemittanceFlags.Soft.Contains);
 
-    private static bool IsClear(RemittanceLine l) => IsClear(l.Flags);
+    /// <summary>Applied to the CR: it matches (soft flags only), or its "Escalate for adjustment" was approved.</summary>
+    private static bool IsClear(RemittanceLine l) => IsClear(l.Flags) || l.IsAccepted;
 
     private static List<RaDed> Deds(RemittanceLine l) => JsonSerializer.Deserialize<List<RaDed>>(l.DeductionsJson, DedJson) ?? [];
 
@@ -57,9 +58,12 @@ public partial class CollectionService
         var m = new List<string>();
         if (!c.Attachments.Any(IsRaExcel)) m.Add("Upload the RA Excel.");
         if (c.DcrNo is null) m.Add("Enter the DCR no.");
-        var open = c.RemittanceLines.Count(l => !IsClear(l));
-        if (open > 0) m.Add($"{open} line(s) don't match their invoice — correct the RA Excel and upload it again.");
-        else if (c.UnappliedAmount != 0) m.Add($"{c.UnappliedAmount:N2} of the CR amount isn't applied to any invoice — check the RA Excel totals.");
+        var pending = PendingAdjust(c);
+        var open = c.RemittanceLines.Count(l => !IsClear(l)) - pending;
+        if (pending > 0) m.Add($"{pending} line(s) are waiting for the adjustment approval (CNC Manager → Finance Manager).");
+        if (open > 0) m.Add($"{open} line(s) don't match their invoice — correct the RA Excel and upload it again, or escalate them for adjustment.");
+        else if (pending == 0 && c.UnappliedAmount != Excess(c))
+            m.Add($"{c.UnappliedAmount - Excess(c):N2} of the CR amount isn't applied to any invoice — check the RA Excel totals.");
         if (c.DepositBatch is null && c.DepositBatchId is null) m.Add("Enter the deposit on the Remittance Advice.");
         return m;
     }
@@ -88,11 +92,12 @@ public partial class CollectionService
         .Include(r => r.Collections).ThenInclude(c => c.RemittanceLines).ThenInclude(l => l.PostedInvoice)
         .Include(r => r.Collections).ThenInclude(c => c.Attachments)
         .Include(r => r.Collections).ThenInclude(c => c.History)
+        .Include(r => r.Adjustments).ThenInclude(a => a.Lines)
         .Include(r => r.Collections).ThenInclude(c => c.Invoices).ThenInclude(i => i.PostedInvoice)
         .Include(r => r.Collections).ThenInclude(c => c.Deductions).ThenInclude(d => d.PostedInvoice)
         .AsSplitQuery().FirstOrDefaultAsync(r => r.Id == id);
 
-    private static bool CanReadRa(CollectionUser u) => u.CanEncodeRa || u.CanVerify || u.CanManage;
+    private static bool CanReadRa(CollectionUser u) => u.CanEncodeRa || u.CanVerify || u.CanManage || u.CanApproveRaAdjust;
 
     // ── list / get ──────────────────────────────────────────────────────────
 
@@ -110,7 +115,7 @@ public partial class CollectionService
             Crs = r.Collections.Where(c => c.VerificationStatus != VerificationStatus.Voided)
                 .Select(c => new { c.ReceiptNo, c.Amount, Postings = c.HomsPostings.Select(p => p.Status).ToList() }).ToList(),
             Lines = r.Collections.Where(c => c.VerificationStatus != VerificationStatus.Voided)
-                .SelectMany(c => c.RemittanceLines).Select(l => l.Flags).ToList(),
+                .SelectMany(c => c.RemittanceLines).Select(l => new { l.Flags, l.AdjustStatus }).ToList(),
         }).AsSplitQuery().ToListAsync();
 
         return rows.Select(r =>
@@ -122,7 +127,7 @@ public partial class CollectionService
                 : postings.Contains(HomsPostingStatus.Done) ? "Posted" : null;
             return new RemittanceListItemDto(r.Id, r.ChainName, r.PaymentMode.ToString(), r.CheckNo, r.CheckDate, r.CheckAmount,
                 r.Crs.Count, r.Crs.Sum(c => c.Amount), string.Join(", ", r.Crs.Select(c => c.ReceiptNo)),
-                r.Lines.Count(l => !IsClear(l)),
+                r.Lines.Count(l => !IsClear(l.Flags) && l.AdjustStatus != RemittanceAdjustStatus.Approved),
                 r.VerificationStatus.ToString(), r.Slip, r.BankMatch, homsState, r.CreatedBy, Utc(r.CreatedAt),
                 r.SubmittedAt is { } s ? Utc(s) : null);
         }).ToList();
@@ -164,7 +169,10 @@ public partial class CollectionService
                 l.PostedInvoice is { } inv ? Balance(inv, paidElsewhere.GetValueOrDefault(inv.Id)) : null,
                 l.PostedInvoiceId is { } id && elsewhere.TryGetValue(id, out var who) ? who : null,
                 rfcs.GetValueOrDefault((l.WhseNo, l.DocNo)),
-                l.DocNoFromBir, l.SystemTotal is { } st && Math.Abs(l.Gross - st) > 0.01m && IsVatExcluded(l.Gross, st), l.Ttc)).ToList();
+                l.DocNoFromBir, l.SystemTotal is { } st && Math.Abs(l.Gross - st) > 0.01m && IsVatExcluded(l.Gross, st), l.Ttc,
+                l.AdjustStatus, l.AdjustRemark, l.AdjustmentId, l.AcceptedAmount)).ToList();
+            var adjs = ra.Adjustments.Where(a => a.CollectionId == c.Id).OrderByDescending(a => a.Id)
+                .Select(a => AdjToDto(u, a, ra.ChainName)).ToList();
             var att = c.Attachments.OrderBy(a => a.Id).Select(a => new CollectionAttachmentDto(a.Id, a.FileName, a.ContentType, a.Size,
                 Utc(a.UploadedAt), a.UploadedBy, a.Kind, a.Note)).ToList();
             var excel = c.Attachments.Where(IsRaExcel).MaxBy(a => a.Id);
@@ -173,7 +181,9 @@ public partial class CollectionService
                 c.Invoices.Sum(i => i.AmountApplied), c.RemittanceLines.Sum(l => l.Cewt + l.RfcBoRtv + l.Other), c.UnappliedAmount,
                 c.VerificationStatus.ToString(), c.PaymentStatus.ToString(),
                 excel is null ? null : att.First(a => a.Id == excel.Id), att.Where(a => a.Id != excel?.Id).ToList(), lines,
-                Editable(ra) ? MissingInRa(c) : [], await homs.ForCollectionAsync(c.Id)));
+                Editable(ra) ? MissingInRa(c) : [], await homs.ForCollectionAsync(c.Id),
+                adjs.FirstOrDefault(a => a.Status is nameof(RemittanceAdjustmentStatus.ForCnc) or nameof(RemittanceAdjustmentStatus.ForFinance)),
+                adjs, Excess(c)));
         }
 
         var batch = ra.DepositBatch;
@@ -377,6 +387,8 @@ public partial class CollectionService
 
         var c = crId is { } cid ? ra.Collections.FirstOrDefault(x => x.Id == cid && Live(x)) : null;
         if (crId is not null && c is null) return (null, "CR not found on this Remittance Advice.");
+        if (c is not null && ra.Adjustments.Any(a => a.CollectionId == c.Id && a.IsOpen))
+            return (null, $"CR {c.ReceiptNo} has an adjustment waiting for approval — cancel it before replacing the RA Excel.");
         var isNew = c is null;
         c ??= new Collection { SiteId = ra.SiteId, Site = ra.Site, Remittance = ra, RemittanceId = ra.Id, ReceiptType = ReceiptType.CR, CreatedBy = u.Name };
         if (SetCrFields(c, form, file.OrDate, file.OrNo, file.DcrNo) is { } formError) return (null, formError);
@@ -456,6 +468,8 @@ public partial class CollectionService
         if (ra is null) return (null, gate);
         var c = ra.Collections.FirstOrDefault(x => x.Id == crId && Live(x));
         if (c is null) return (null, "CR not found on this Remittance Advice.");
+        if (ra.Adjustments.Any(a => a.CollectionId == c.Id && a.IsOpen))
+            return (null, $"CR {c.ReceiptNo} has an adjustment waiting for approval — cancel it before removing the CR.");
         var blobs = new List<string>();
         if (c.SubmittedAt is null)
         {
@@ -604,9 +618,20 @@ public partial class CollectionService
     /// <see cref="RaDeductionsAsync"/>).</summary>
     private async Task<string?> RebuildCrAsync(CollectionUser u, Remittance ra, Collection c, decimal amount)
     {
-        var applied = c.RemittanceLines.OrderBy(l => l.RowNo)
-            .Where(l => l.PostedInvoiceId is not null && IsClear(l) && (l.Net > 0 || l.Gross > 0)).ToList();
-        var allocs = applied.Select(l => new SaveAllocationDto(l.PostedInvoiceId!.Value, l.Net)).ToList();
+        // Accepted lines ("Escalate for adjustment" approved) apply min(Net, Expected amt.) — never more than the invoice
+        // takes — and nothing when they have no invoice of their own (not found / duplicate) or nothing is left on it.
+        var open = await OpenBalancesAsync(c);
+        var amounts = new Dictionary<RemittanceLine, decimal>();
+        foreach (var l in c.RemittanceLines.OrderBy(l => l.RowNo))
+        {
+            if (IsClear(l.Flags)) { l.AcceptedAmount = null; if (l.PostedInvoiceId is not null && (l.Net > 0 || l.Gross > 0)) amounts[l] = l.Net; continue; }
+            if (!l.IsAccepted) { l.AcceptedAmount = null; continue; }
+            var expected = Split(l.Flags).Contains(RemittanceFlags.Duplicate) ? null : ExpectedOf(l, open);
+            l.AcceptedAmount = expected is > 0 ? Math.Max(0, Math.Min(l.Net, expected.Value)) : 0;
+            if (expected is > 0 && (l.AcceptedAmount > 0 || l.Cewt + l.Other + l.RfcBoRtv > 0)) amounts[l] = l.AcceptedAmount.Value;
+        }
+        var applied = amounts.Keys.ToList();
+        var allocs = applied.Select(l => new SaveAllocationDto(l.PostedInvoiceId!.Value, amounts[l])).ToList();
         var deds = await RaDeductionsAsync(c, applied);
         var custKey = (c.RemittanceLines.Where(l => l.PostedInvoice is not null).OrderBy(l => l.RowNo).FirstOrDefault()?.PostedInvoice!.CustKey
                        ?? c.RemittanceLines.OrderBy(l => l.RowNo).FirstOrDefault()?.CustKey ?? "").Trim();
@@ -836,6 +861,8 @@ public partial class CollectionService
             c.VoidReason = reason;
             History(c, "Voided", was, c.VerificationStatus, reason, u.Name);
         }
+        foreach (var adj in ra.Adjustments.Where(a => a.IsOpen))
+            Close(ra, adj, RemittanceAdjustmentStatus.Cancelled, $"Remittance Advice voided: {reason}", u.Name);
         var from = ra.VerificationStatus;
         ra.VerificationStatus = VerificationStatus.Voided;
         ra.VoidReason = reason;

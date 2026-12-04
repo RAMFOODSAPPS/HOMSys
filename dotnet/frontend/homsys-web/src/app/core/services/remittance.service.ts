@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../models/auth.model';
-import { CollectionSiteDto, RemittanceDto, RemittanceListItemDto, SaveRemittanceDto } from '../models/collection.model';
+import { CollectionSiteDto, RemittanceAdjustmentDto, RemittanceDto, RemittanceListItemDto, SaveRemittanceDto } from '../models/collection.model';
 
 /** Remittance Advice (NKA): encoded by the Custodian Verifier, verified / returned as a whole by the Finance Verifier. */
 @Injectable({ providedIn: 'root' })
@@ -39,4 +39,23 @@ export class RemittanceService {
   verify(id: number) { return this.http.post<ApiResponse<RemittanceDto>>(`${this.base}/${id}/verify`, {}); }
   returnRa(id: number, reason: string) { return this.http.post<ApiResponse<RemittanceDto>>(`${this.base}/${id}/return`, { reason }); }
   voidRa(id: number, reason: string) { return this.http.post<ApiResponse<RemittanceDto>>(`${this.base}/${id}/void`, { reason }); }
+
+  // Escalate for adjustment: Custodian Verifier → CNC Manager → Finance Manager.
+  escalate(id: number, crId: number, lines: { lineId: number; remark: string }[], note: string | null) {
+    return this.http.post<ApiResponse<RemittanceDto>>(`${this.base}/${id}/crs/${crId}/adjustments`, { lines, note });
+  }
+  adjustments(status?: string | null) {
+    let p = new HttpParams();
+    if (status) p = p.set('status', status);
+    return this.http.get<ApiResponse<RemittanceAdjustmentDto[]>>(`${this.base}/adjustments`, { params: p });
+  }
+  approveAdjustment(adjId: number, comment: string | null) {
+    return this.http.post<ApiResponse<RemittanceDto>>(`${this.base}/adjustments/${adjId}/approve`, { comment });
+  }
+  rejectAdjustment(adjId: number, comment: string) {
+    return this.http.post<ApiResponse<RemittanceDto>>(`${this.base}/adjustments/${adjId}/reject`, { comment });
+  }
+  cancelAdjustment(adjId: number, comment: string | null) {
+    return this.http.post<ApiResponse<RemittanceDto>>(`${this.base}/adjustments/${adjId}/cancel`, { comment });
+  }
 }

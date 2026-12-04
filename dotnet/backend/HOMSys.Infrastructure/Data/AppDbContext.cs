@@ -84,6 +84,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<RemittanceLine> RemittanceLines => Set<RemittanceLine>();
     public DbSet<InvoiceBirSeries> InvoiceBirSeries => Set<InvoiceBirSeries>();
     public DbSet<RemittanceHistory> RemittanceHistories => Set<RemittanceHistory>();
+    public DbSet<RemittanceAdjustment> RemittanceAdjustments => Set<RemittanceAdjustment>();
+    public DbSet<RemittanceAdjustmentLine> RemittanceAdjustmentLines => Set<RemittanceAdjustmentLine>();
     public DbSet<DepositBatch> DepositBatches => Set<DepositBatch>();
     public DbSet<HomsPosting> HomsPostings => Set<HomsPosting>();
     public DbSet<UserBranch> UserBranches => Set<UserBranch>();
@@ -344,7 +346,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             new Permission { Id = 29, Key = "rdp-upload", Name = "RDP Sales Upload", Description = "Upload RDP (distributor) sales files and maintain the RDP list and channel mapping" },
             new Permission { Id = 30, Key = "tpar", Name = "TPAR Encoding", Description = "Enter TPARs (Trade Promo Analysis Reports) against Approved TASAFs" },
             new Permission { Id = 31, Key = "tasaf-dashboard", Name = "TASAF Dashboard", Description = "Budget dashboard: approved annual budget vs TASAFs created / approved / completed per sales group and account chain" },
-            new Permission { Id = 32, Key = "collections-view", Name = "Collection Viewing", Description = "View-only: open every branch's collections and their attached files (CNC Viewer); changes nothing" }
+            new Permission { Id = 32, Key = "collections-view", Name = "Collection Viewing", Description = "View-only: open every branch's collections and their attached files (CNC Viewer); changes nothing" },
+            new Permission { Id = 33, Key = "collections-ra-adjust", Name = "RA Adjustment Approval (CNC)", Description = "CNC Manager: first approval of a Remittance Advice's \"Escalate for adjustment\" request (the Finance Manager signs second)" }
         );
 
         // Admin gets all permissions by default
@@ -380,7 +383,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             new RolePermission { RoleId = 1, PermissionId = 29 },
             new RolePermission { RoleId = 1, PermissionId = 30 },
             new RolePermission { RoleId = 1, PermissionId = 31 },
-            new RolePermission { RoleId = 1, PermissionId = 32 }
+            new RolePermission { RoleId = 1, PermissionId = 32 },
+            new RolePermission { RoleId = 1, PermissionId = 33 }
         );
 
         // Seed default admin user (password: Admin@1234)
@@ -878,8 +882,44 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 e.Property(m).HasPrecision(18, 2);
             e.Property(x => x.DeductionsJson).HasMaxLength(4000);
             e.Property(x => x.Flags).HasMaxLength(200);
+            e.Property(x => x.AdjustStatus).HasMaxLength(20);
+            e.Property(x => x.AdjustRemark).HasMaxLength(30);
+            e.Property(x => x.AcceptedAmount).HasPrecision(18, 2);
+            e.Ignore(x => x.IsAccepted);
             e.HasOne(x => x.Collection).WithMany(c => c.RemittanceLines).HasForeignKey(x => x.CollectionId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.PostedInvoice).WithMany().HasForeignKey(x => x.PostedInvoiceId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<RemittanceAdjustment>(e =>
+        {
+            e.HasIndex(x => x.RemittanceId);
+            e.HasIndex(x => x.Status);
+            e.HasIndex(x => x.CollectionId);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.ReceiptNo).HasMaxLength(20);
+            e.Property(x => x.Note).HasMaxLength(500);
+            e.Property(x => x.RequestedBy).HasMaxLength(100);
+            e.Property(x => x.CncBy).HasMaxLength(100);
+            e.Property(x => x.CncComment).HasMaxLength(500);
+            e.Property(x => x.FinanceBy).HasMaxLength(100);
+            e.Property(x => x.FinanceComment).HasMaxLength(500);
+            e.Property(x => x.ClosedBy).HasMaxLength(100);
+            e.Property(x => x.CloseReason).HasMaxLength(500);
+            e.Ignore(x => x.IsOpen);
+            e.HasOne(x => x.Remittance).WithMany(r => r.Adjustments).HasForeignKey(x => x.RemittanceId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<RemittanceAdjustmentLine>(e =>
+        {
+            e.HasIndex(x => x.RemittanceAdjustmentId);
+            e.Property(x => x.CustKey).HasMaxLength(10);
+            e.Property(x => x.CustName).HasMaxLength(100);
+            e.Property(x => x.Flags).HasMaxLength(200);
+            e.Property(x => x.Remark).HasMaxLength(30);
+            e.Property(x => x.Net).HasPrecision(18, 2);
+            e.Property(x => x.OpenBalance).HasPrecision(18, 2);
+            e.Property(x => x.Expected).HasPrecision(18, 2);
+            e.HasOne(x => x.Adjustment).WithMany(a => a.Lines).HasForeignKey(x => x.RemittanceAdjustmentId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<InvoiceBirSeries>(e =>

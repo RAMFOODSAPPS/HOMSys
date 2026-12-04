@@ -31,6 +31,7 @@ const ROUTE_META: Record<string, { label: string; icon: string }> = {
   '/collections/list':  { label: 'Collections',      icon: 'pi-list'     },
   '/collections/verify': { label: 'Verification Queue', icon: 'pi-check-square' },
   '/collections/remittance': { label: 'Remittance Advice', icon: 'pi-file-import' },
+  '/collections/ra-adjustments': { label: 'For adjustment', icon: 'pi-sliders-h' },
   '/collections/bank':  { label: 'Bank Statements',  icon: 'pi-building-columns' },
   '/collections/dashboard': { label: 'Collections Dashboard', icon: 'pi-chart-bar' },
   '/pdc':               { label: 'PDC Monitor',      icon: 'pi-calendar-clock' },

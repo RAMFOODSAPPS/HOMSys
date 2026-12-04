@@ -2526,6 +2526,13 @@ namespace HOMSys.Infrastructure.Migrations
                             Description = "View-only: open every branch's collections and their attached files (CNC Viewer); changes nothing",
                             Key = "collections-view",
                             Name = "Collection Viewing"
+                        },
+                        new
+                        {
+                            Id = 33,
+                            Description = "CNC Manager: first approval of a Remittance Advice's \"Escalate for adjustment\" request (the Finance Manager signs second)",
+                            Key = "collections-ra-adjust",
+                            Name = "RA Adjustment Approval (CNC)"
                         });
                 });
 
@@ -4109,6 +4116,147 @@ namespace HOMSys.Infrastructure.Migrations
                     b.ToTable("Remittances");
                 });
 
+            modelBuilder.Entity("HOMSys.Domain.Entities.RemittanceAdjustment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CloseReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ClosedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("CncAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CncBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("CncComment")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("CollectionId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("FinanceAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("FinanceBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("FinanceComment")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ReceiptNo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("RemittanceId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RequestedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("RequestedById")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CollectionId");
+
+                    b.HasIndex("RemittanceId");
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("RemittanceAdjustments");
+                });
+
+            modelBuilder.Entity("HOMSys.Domain.Entities.RemittanceAdjustmentLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CustKey")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("CustName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("DocNo")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("Expected")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Flags")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<decimal>("Net")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("OpenBalance")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Remark")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("RemittanceAdjustmentId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("RemittanceLineId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RowNo")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RemittanceAdjustmentId");
+
+                    b.ToTable("RemittanceAdjustmentLines");
+                });
+
             modelBuilder.Entity("HOMSys.Domain.Entities.RemittanceHistory", b =>
                 {
                     b.Property<int>("Id")
@@ -4159,6 +4307,21 @@ namespace HOMSys.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("AcceptedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("AdjustRemark")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("AdjustStatus")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int?>("AdjustmentId")
+                        .HasColumnType("int");
 
                     b.Property<string>("BirSeries")
                         .HasMaxLength(40)
@@ -4463,6 +4626,11 @@ namespace HOMSys.Infrastructure.Migrations
                         {
                             RoleId = 1,
                             PermissionId = 32
+                        },
+                        new
+                        {
+                            RoleId = 1,
+                            PermissionId = 33
                         });
                 });
 
@@ -10042,6 +10210,28 @@ namespace HOMSys.Infrastructure.Migrations
                     b.Navigation("Site");
                 });
 
+            modelBuilder.Entity("HOMSys.Domain.Entities.RemittanceAdjustment", b =>
+                {
+                    b.HasOne("HOMSys.Domain.Entities.Remittance", "Remittance")
+                        .WithMany("Adjustments")
+                        .HasForeignKey("RemittanceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Remittance");
+                });
+
+            modelBuilder.Entity("HOMSys.Domain.Entities.RemittanceAdjustmentLine", b =>
+                {
+                    b.HasOne("HOMSys.Domain.Entities.RemittanceAdjustment", "Adjustment")
+                        .WithMany("Lines")
+                        .HasForeignKey("RemittanceAdjustmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Adjustment");
+                });
+
             modelBuilder.Entity("HOMSys.Domain.Entities.RemittanceHistory", b =>
                 {
                     b.HasOne("HOMSys.Domain.Entities.Remittance", "Remittance")
@@ -10691,9 +10881,16 @@ namespace HOMSys.Infrastructure.Migrations
 
             modelBuilder.Entity("HOMSys.Domain.Entities.Remittance", b =>
                 {
+                    b.Navigation("Adjustments");
+
                     b.Navigation("Collections");
 
                     b.Navigation("History");
+                });
+
+            modelBuilder.Entity("HOMSys.Domain.Entities.RemittanceAdjustment", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("HOMSys.Domain.Entities.Role", b =>

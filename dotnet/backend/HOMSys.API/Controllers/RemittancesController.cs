@@ -11,7 +11,7 @@ namespace HOMSys.API.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/collections/remittances")]
-[Authorize(Policy = "collections-any")]
+[Authorize(Policy = "remittance-read")]
 public class RemittancesController(CollectionService collections) : ControllerBase
 {
     private CollectionUser Me => CollectionsController.From(User);
@@ -78,6 +78,33 @@ public class RemittancesController(CollectionService collections) : ControllerBa
 
     [HttpPost("{id:int}/return"), Authorize(Policy = "collections-verify")]
     public async Task<IActionResult> Return(int id, [FromBody] ReasonDto dto) => Result(await collections.ReturnRemittanceAsync(Me, id, dto?.Reason));
+
+    // ── Escalate for adjustment (user 2026-12-03): Custodian Verifier → CNC Manager → Finance Manager ──
+
+    [HttpGet("adjust-remarks")]
+    public IActionResult AdjustRemarks() => Ok(new { success = true, data = CollectionService.AdjustRemarks() });
+
+    [HttpPost("{id:int}/crs/{crId:int}/adjustments"), Authorize(Policy = "collections-ra-encode")]
+    public async Task<IActionResult> Escalate(int id, int crId, [FromBody] EscalateAdjustmentDto dto) =>
+        Result(await collections.EscalateAdjustmentAsync(Me, id, crId, dto));
+
+    /// <summary>The "For adjustment" page: status open (default) / ForCnc / ForFinance / Approved / Rejected / Cancelled / all.</summary>
+    [HttpGet("adjustments"), Authorize(Policy = "remittance-read")]
+    public async Task<IActionResult> Adjustments([FromQuery] string? status) =>
+        Ok(new { success = true, data = await collections.ListAdjustmentsAsync(Me, status) });
+
+    /// <summary>CNC Manager (stage 1) or Finance Manager (stage 2, accepts the lines); the service checks which.</summary>
+    [HttpPost("adjustments/{adjId:int}/approve"), Authorize(Policy = "ra-adjustments")]
+    public async Task<IActionResult> ApproveAdjustment(int adjId, [FromBody] AdjustmentDecisionDto? dto) =>
+        Result(await collections.ApproveAdjustmentAsync(Me, adjId, dto?.Comment));
+
+    [HttpPost("adjustments/{adjId:int}/reject"), Authorize(Policy = "ra-adjustments")]
+    public async Task<IActionResult> RejectAdjustment(int adjId, [FromBody] AdjustmentDecisionDto? dto) =>
+        Result(await collections.RejectAdjustmentAsync(Me, adjId, dto?.Comment));
+
+    [HttpPost("adjustments/{adjId:int}/cancel"), Authorize(Policy = "collections-ra-encode")]
+    public async Task<IActionResult> CancelAdjustment(int adjId, [FromBody] AdjustmentDecisionDto? dto) =>
+        Result(await collections.CancelAdjustmentAsync(Me, adjId, dto?.Comment));
 
     /// <summary>Custodian Verifier: Draft / Returned; Finance Manager: any (service enforces).</summary>
     [HttpPost("{id:int}/void")]

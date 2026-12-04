@@ -45,6 +45,7 @@ public class Remittance
 
     public ICollection<Collection> Collections { get; set; } = [];
     public ICollection<RemittanceHistory> History { get; set; } = [];
+    public ICollection<RemittanceAdjustment> Adjustments { get; set; } = [];
 }
 
 /// <summary>
@@ -90,6 +91,95 @@ public class RemittanceLine
 
     /// <summary>Comma-separated RemittanceFlags; empty = matched.</summary>
     public string Flags { get; set; } = string.Empty;
+
+    /// <summary>"Escalate for adjustment" (user 2026-12-03): null, or <see cref="RemittanceAdjustStatus.Pending"/> while its
+    /// request waits for the CNC Manager / Finance Manager, <see cref="RemittanceAdjustStatus.Approved"/> once accepted — the
+    /// line is then applied despite its flags (see RemittanceAdjustment). Replacing the Excel drops it (new lines).</summary>
+    public string? AdjustStatus { get; set; }
+    /// <summary>Why the encoder asked to accept it: a <see cref="RemittanceAdjustRemarks"/> code.</summary>
+    public string? AdjustRemark { get; set; }
+    /// <summary>The request it is in (pending or approved).</summary>
+    public int? AdjustmentId { get; set; }
+    /// <summary>What an accepted line applies to its invoice: min(Net, Expected amt.); the rest stays unapplied on the CR.</summary>
+    public decimal? AcceptedAmount { get; set; }
+
+    public bool IsAccepted => AdjustStatus == RemittanceAdjustStatus.Approved;
+}
+
+public static class RemittanceAdjustStatus
+{
+    public const string Pending = "Pending", Approved = "Approved";
+}
+
+/// <summary>The reasons an encoder can give for accepting a line that doesn't match (user 2026-12-03).</summary>
+public static class RemittanceAdjustRemarks
+{
+    public static readonly IReadOnlyList<(string Code, string Label)> All =
+    [
+        ("OVERPAYMENT", "Overpayment – on-account"),
+        ("NEXT_RA", "Chain to deduct in next RA"),
+        ("WRONG_INVOICE", "RFC on wrong invoice"),
+        ("RFC_NOT_ISSUED", "RFC/RTV not yet issued"),
+    ];
+
+    public static string? Label(string? code) => All.FirstOrDefault(x => x.Code == code).Label;
+}
+
+public enum RemittanceAdjustmentStatus { ForCnc, ForFinance, Approved, Rejected, Cancelled }
+
+/// <summary>
+/// "Escalate for adjustment" (user 2026-12-03): the encoder ticks Needs-review lines of one CR, gives each a remark, and asks
+/// to apply them anyway. Signed by the CNC Manager (collections-ra-adjust), then the Finance Manager (collections-manage);
+/// on the final approval the lines are accepted (applied at min(Net, Expected amt.), the rest unapplied on the CR). Reject
+/// (either stage) or Cancel (the encoder) puts them back to Needs review. Kept as the record.
+/// </summary>
+public class RemittanceAdjustment
+{
+    public int Id { get; set; }
+    public int RemittanceId { get; set; }
+    public Remittance Remittance { get; set; } = null!;
+    /// <summary>The CR (no FK: a never-submitted CR can be removed later; ReceiptNo is the snapshot).</summary>
+    public int CollectionId { get; set; }
+    public string ReceiptNo { get; set; } = string.Empty;
+
+    public RemittanceAdjustmentStatus Status { get; set; } = RemittanceAdjustmentStatus.ForCnc;
+    public string? Note { get; set; }
+
+    public DateTime RequestedAt { get; set; } = DateTime.UtcNow;
+    public string RequestedBy { get; set; } = string.Empty;
+    public int? RequestedById { get; set; }
+    public DateTime? CncAt { get; set; }
+    public string? CncBy { get; set; }
+    public string? CncComment { get; set; }
+    public DateTime? FinanceAt { get; set; }
+    public string? FinanceBy { get; set; }
+    public string? FinanceComment { get; set; }
+    /// <summary>Who rejected / cancelled, and why.</summary>
+    public DateTime? ClosedAt { get; set; }
+    public string? ClosedBy { get; set; }
+    public string? CloseReason { get; set; }
+
+    public ICollection<RemittanceAdjustmentLine> Lines { get; set; } = [];
+
+    public bool IsOpen => Status is RemittanceAdjustmentStatus.ForCnc or RemittanceAdjustmentStatus.ForFinance;
+}
+
+/// <summary>A line of the request, as it was when escalated (the RA line itself is rebuilt on Replace Excel).</summary>
+public class RemittanceAdjustmentLine
+{
+    public int Id { get; set; }
+    public int RemittanceAdjustmentId { get; set; }
+    public RemittanceAdjustment Adjustment { get; set; } = null!;
+    public int? RemittanceLineId { get; set; }
+    public int RowNo { get; set; }
+    public int DocNo { get; set; }
+    public string CustKey { get; set; } = string.Empty;
+    public string? CustName { get; set; }
+    public string Flags { get; set; } = string.Empty;
+    public decimal Net { get; set; }
+    public decimal? OpenBalance { get; set; }
+    public decimal? Expected { get; set; }
+    public string Remark { get; set; } = string.Empty;
 }
 
 /// <summary>Why a line doesn't match its invoice. Every flag but the <see cref="Soft"/> ones blocks submit (no accepting

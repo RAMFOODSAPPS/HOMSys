@@ -22,8 +22,9 @@ import { RemittanceService } from '../../../core/services/remittance.service';
 import { BankStatementService } from '../../../core/services/bank-statement.service';
 import { ExportService } from '../../../core/services/export.service';
 import {
-  BankAccountOptionDto, CollectionSiteDto, DEDUCTION_TYPES, FLAG_LABELS, HomsPostingDto, RemittanceCrDto, RemittanceDto,
-  RemittanceFlag, RemittanceLineDto, RemittanceListItemDto, SaveRemittanceDto, statusLabel
+  ADJUST_REMARKS, ADJUST_STATUS_LABELS, adjustRemarkLabel, BankAccountOptionDto, CollectionSiteDto, DEDUCTION_TYPES, FLAG_LABELS,
+  HomsPostingDto, RemittanceAdjustmentDto, RemittanceCrDto, RemittanceDto, RemittanceFlag, RemittanceLineDto, RemittanceListItemDto,
+  SaveRemittanceDto, statusLabel
 } from '../../../core/models/collection.model';
 
 const NEW_KEY = '/collections/remittance';
@@ -55,6 +56,8 @@ const LINE_COLS: { label: string; num: boolean; w: number; tip?: string }[] = [
   { label: 'Check', num: false, w: 380 },
 ];
 const WIDTHS_KEY = 'ra-line-widths-v1';
+/** The two lead columns of "Escalate for adjustment" (fixed width, before LINE_COLS): tickbox, Remarks. */
+const ADJ_COLS_W = [34, 200];
 
 /**
  * Remittance Advice (NKA chains): one payment, 1+ CRs, each filled from the chain's RA Excel and counter-checked
@@ -275,19 +278,50 @@ const WIDTHS_KEY = 'ra-line-widths-v1';
                 </div>
               }
 
+              @if (c.openAdjustment; as a) {
+                <div class="ra-adj">
+                  <span [class]="'ra-st adj-' + a.status">{{ adjLabel(a.status) }}</span>
+                  <span><b>Adjustment #{{ a.id }}</b> · {{ a.lines.length }} line(s), net <span class="mono">{{ a.net | number:'1.2-2' }}</span>
+                    · requested by {{ a.requestedBy }} {{ a.requestedAt | date:'MM/dd/yyyy hh:mm a' }}
+                    @if (a.cncBy) { · CNC Manager {{ a.cncBy }} approved{{ a.cncComment ? ': ' + a.cncComment : '' }} }
+                    @if (a.note) { · <i>{{ a.note }}</i> }</span>
+                  <span class="ra-grow"></span>
+                  @if (a.canApproveCnc || a.canApproveFinance) { <button type="button" class="ra-btn go xs" [disabled]="busy()" (click)="openDecision('approve', a)">Approve</button> }
+                  @if (a.canReject) { <button type="button" class="ra-btn danger xs" [disabled]="busy()" (click)="openDecision('reject', a)">Reject</button> }
+                  @if (a.canCancel) { <button type="button" class="ra-btn xs" [disabled]="busy()" (click)="openDecision('cancel', a)">Cancel request</button> }
+                </div>
+              }
+              @if (!c.openAdjustment && lastRejected(c); as a) {
+                <div class="ra-msg warn">Adjustment #{{ a.id }} was rejected by {{ a.closedBy }}: {{ a.closeReason }} — its lines are back in Needs review.</div>
+              }
+              @if (c.excess > 0.005) {
+                <div class="ra-msg">Accepted lines leave <span class="mono">{{ c.excess | number:'1.2-2' }}</span> unapplied on this CR (the customer's excess).
+                  Its HOMS document comes with the adjustment documents (to follow).</div>
+              }
+
               <div class="ra-filter">
                 <div class="ra-seg">
                   @for (f of lineFilters(c); track f.v) {
                     <button type="button" [class.on]="lineFilter() === f.v" (click)="setFilter(f.v)">{{ f.label }}<span class="mono">{{ f.n }}</span></button>
                   }
                 </div>
+                @if (canTickCr(c)) {
+                  <span [pTooltip]="escalateHint(c)" tooltipPosition="bottom">
+                    <button type="button" class="ra-btn go sm" [disabled]="busy() || !escalateReady(c)" (click)="openEscalate(c)">
+                      Escalate for adjustment@if (tickedLines(c).length) { ({{ tickedLines(c).length }}) }</button>
+                  </span>
+                }
                 <input class="ra-in w260" [ngModel]="query()" (ngModelChange)="query.set($event)" placeholder="Search invoice, customer, branch" />
               </div>
 
               <div class="ra-tbl-wrap">
                 <table class="ra-tbl" [style.width.px]="tableW()">
-                  <colgroup>@for (w of colW(); track $index) { <col [style.width.px]="w" /> }</colgroup>
+                  <colgroup>@for (w of adjColsW; track $index) { <col [style.width.px]="w" /> }@for (w of colW(); track $index) { <col [style.width.px]="w" /> }</colgroup>
                   <thead (mouseleave)="hoverCol.set(null)"><tr>
+                    <th class="ra-tick" pTooltip="Proceed with payment: tick a Needs-review line to escalate it for adjustment" tooltipPosition="top" [showDelay]="400">
+                      @if (canTickCr(c)) { <input type="checkbox" [checked]="allTicked(c)" [disabled]="!tickable(c).length" (change)="tickAll(c, $any($event.target).checked)" /> }
+                    </th>
+                    <th pTooltip="Why the ticked line should be paid anyway (approved by the CNC Manager, then the Finance Manager)" tooltipPosition="top" [showDelay]="400">Remarks</th>
                     @for (h of lineCols; track h.label; let k = $index) {
                       <th [class.num]="h.num" [attr.data-c]="headState(k)" (mouseenter)="hoverCol.set(k)" (click)="pickCol(k)"
                         [pTooltip]="h.tip" tooltipPosition="top" [showDelay]="400">
@@ -301,7 +335,21 @@ const WIDTHS_KEY = 'ra-line-widths-v1';
                   </tr></thead>
                   <tbody (mouseleave)="hoverCol.set(null)">
                     @for (l of rows(); track l.id) {
-                      <tr [class]="'t-' + rowTone(l)">
+                      <tr [class]="'t-' + rowTone(l)" [class.t-go]="isTicked(l) || l.adjustStatus === 'Approved'" [class.t-pend]="l.adjustStatus === 'Pending'">
+                        <td class="ra-tick">
+                          @if (canTick(c, l)) { <input type="checkbox" [checked]="isTicked(l)" (change)="tick(l, $any($event.target).checked)" /> }
+                          @else if (l.adjustStatus === 'Approved') { <i class="pi pi-check-circle good" pTooltip="Accepted by the Finance Manager"></i> }
+                          @else if (l.adjustStatus === 'Pending') { <i class="pi pi-hourglass" pTooltip="Waiting for the adjustment approval"></i> }
+                        </td>
+                        <td class="ra-rem">
+                          @if (l.adjustStatus) {
+                            <span [class]="'ra-st adj-' + (l.adjustStatus === 'Approved' ? 'Approved' : (c.openAdjustment?.status ?? 'ForCnc'))">{{ l.adjustStatus === 'Approved' ? 'Accepted' : adjLabel(c.openAdjustment?.status ?? 'ForCnc') }}</span>
+                            <span class="ra-rem-t" [title]="remarkLabel(l.adjustRemark)">{{ remarkLabel(l.adjustRemark) }}</span>
+                          } @else if (canTick(c, l)) {
+                            <p-select [ngModel]="remarkOf(l)" (ngModelChange)="setRemark(l, $event)" [options]="remarks" optionLabel="label" optionValue="code"
+                              placeholder="Choose remark" [disabled]="!isTicked(l)" appendTo="body" styleClass="ra-rem-sel" />
+                          }
+                        </td>
                         <td class="mono dim" [attr.data-c]="cellState(l.id, 0)" (mouseenter)="hoverCol.set(0)" (click)="pickCell(l.id, 0, $event)">{{ l.rowNo }}</td>
                         <td class="mono" [attr.data-c]="cellState(l.id, 1)" (mouseenter)="hoverCol.set(1)" (click)="pickCell(l.id, 1, $event)"
                           [title]="l.docNoFromBir || (!l.docNo && l.birSeries) ? 'BIR ' + l.birSeries + ' — ' + birTip : ''">{{ l.docNo || '—' }}@if (l.docNoFromBir || (!l.docNo && l.birSeries)) { <span class="dim"> · BIR {{ l.birSeries }}</span> }</td>
@@ -374,6 +422,42 @@ const WIDTHS_KEY = 'ra-line-widths-v1';
         <button type="button" class="ra-btn danger" [disabled]="busy() || !returnReason.trim()" (click)="doReturn()">Return all CRs</button>
       </ng-template>
     </p-dialog>
+    <p-dialog header="Escalate for adjustment" [modal]="true" [(visible)]="escalateVisible" [style]="{ width: '52rem' }">
+      @if (escalateCr(); as c) {
+        <p class="ra-dlg-p">CR <b class="mono">{{ c.receiptNo }}</b>: these lines will be paid despite their check, once the <b>CNC Manager</b>
+          and then the <b>Finance Manager</b> approve. Each applies at most its Expected amt.; the rest stays unapplied on the CR.</p>
+        <table class="ra-dlg-tbl">
+          <thead><tr><th>Invoice</th><th>Customer</th><th class="num">Net</th><th class="num">Expected amt.</th><th class="num">Over by</th><th>Check</th><th>Remark</th></tr></thead>
+          <tbody>
+            @for (l of tickedLines(c); track l.id) {
+              <tr><td class="mono">{{ l.docNo || l.birSeries }}</td><td>{{ l.systemCustName ?? l.custKey }}</td>
+                <td class="mono num">{{ l.net | number:'1.2-2' }}</td>
+                <td class="mono num">{{ expectedAmt(l) === null ? '—' : (expectedAmt(l) | number:'1.2-2') }}</td>
+                <td class="mono num bad">{{ overBy(l) ? (overBy(l) | number:'1.2-2') : '—' }}</td>
+                <td>{{ flagsText(l) }}</td><td>{{ remarkLabel(remarkOf(l)) }}</td></tr>
+            }
+          </tbody>
+        </table>
+        <textarea pTextarea [(ngModel)]="escalateNote" rows="2" maxlength="500" class="w-full" placeholder="Note for the approvers (optional)"></textarea>
+      }
+      <ng-template #footer>
+        <button type="button" class="ra-btn" (click)="escalateVisible = false">Back</button>
+        <button type="button" class="ra-btn go" [disabled]="busy()" (click)="doEscalate()">Escalate to the CNC Manager</button>
+      </ng-template>
+    </p-dialog>
+    <p-dialog [header]="decisionTitle()" [modal]="true" [(visible)]="decisionVisible" [style]="{ width: '30rem' }">
+      @if (decisionAdj; as a) {
+        <p class="ra-dlg-p">Adjustment #{{ a.id }} · CR <span class="mono">{{ a.receiptNo }}</span> · {{ a.lines.length }} line(s), net
+          <span class="mono">{{ a.net | number:'1.2-2' }}</span>@if (decision === 'approve' && a.canApproveFinance) {: the lines are accepted and the CR re-applied. }</p>
+      }
+      <textarea pTextarea [(ngModel)]="decisionComment" rows="3" maxlength="500" class="w-full"
+        [placeholder]="decision === 'reject' ? 'Reason (required)' : 'Comment (optional)'"></textarea>
+      <ng-template #footer>
+        <button type="button" class="ra-btn" (click)="decisionVisible = false">Back</button>
+        <button type="button" class="ra-btn" [class.go]="decision === 'approve'" [class.danger]="decision !== 'approve'"
+          [disabled]="busy() || (decision === 'reject' && !decisionComment.trim())" (click)="doDecision()">{{ decisionTitle() }}</button>
+      </ng-template>
+    </p-dialog>
     <p-dialog header="Void Remittance Advice" [modal]="true" [(visible)]="voidVisible" [style]="{ width: '28rem' }">
       <textarea pTextarea [(ngModel)]="voidReason" rows="3" maxlength="500" class="w-full" placeholder="Reason"></textarea>
       <ng-template #footer>
@@ -413,6 +497,15 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
   removing = signal<number | null>(null);
   returnVisible = false; returnReason = '';
   voidVisible = false; voidReason = '';
+  // Escalate for adjustment: ticked lines (id → remark code, '' = none yet), the dialog, and the approver's decision.
+  readonly remarks = ADJUST_REMARKS;
+  readonly adjColsW = ADJ_COLS_W;
+  ticks = signal<ReadonlyMap<number, string>>(new Map());
+  escalateVisible = false; escalateNote = '';
+  escalateCr = signal<RemittanceCrDto | null>(null);
+  decisionVisible = false; decisionComment = '';
+  decision: 'approve' | 'reject' | 'cancel' = 'approve';
+  decisionAdj: RemittanceAdjustmentDto | null = null;
 
   hdr = this.blankHeader();
   private savedHeader = '';
@@ -431,7 +524,7 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
   selCol = signal<number | null>(null);
   selCells = signal<ReadonlySet<string>>(new Set());
   colW = signal<number[]>(this.savedWidths());
-  tableW = computed(() => this.colW().reduce((a, b) => a + b, 0));
+  tableW = computed(() => this.colW().reduce((a, b) => a + b, 0) + ADJ_COLS_W[0] + ADJ_COLS_W[1]);
   private resizing = false;
   lineFilter = signal<LineFilter>('review');
   query = signal('');
@@ -497,13 +590,14 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
     };
   });
 
+  private openCrId: number | null = null;
   private navSub?: Subscription;
   private pollSub?: Subscription;
 
   ngOnInit() {
     this.api.headOffice().subscribe(res => {
       this.ho.set(res.data ?? null);
-      if (res.data) this.bank.depositAccounts(res.data.id).subscribe(a => this.accounts.set(a.data ?? []));
+      if (res.data) this.bank.depositAccounts(res.data.id).subscribe({ next: a => this.accounts.set(a.data ?? []), error: () => { /* view-only approver */ } });
     });
     this.loadList();
     this.handleNavState();
@@ -535,8 +629,11 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
   }
 
   private handleNavState() {
-    const id = (history.state as Record<string, unknown>)?.['remittanceId'] as number | undefined;
-    if (id) { if (id !== this.ra()?.id) this.load(id); return; }
+    const st = history.state as Record<string, unknown>;
+    const id = st?.['remittanceId'] as number | undefined;
+    // "For adjustment" opens the RA on the request's CR.
+    this.openCrId = (st?.['crId'] as number | undefined) ?? null;
+    if (id) { if (id !== this.ra()?.id) this.load(id); else if (this.openCrId) this.pickCr(this.openCrId); return; }
     this.reset();
   }
 
@@ -576,11 +673,18 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
     if (!keepHeader) this.hdr = server;
     this.savedHeader = JSON.stringify(server);
     if (!sameRa || reset) this.crEdits = {};
+    // Ticks survive a refresh only on lines that can still be ticked.
+    if (sameRa && this.ticks().size) {
+      const ok = new Set(r.crs.flatMap(c => c.lines.filter(l => this.canTick(c, l, r)).map(l => l.id)));
+      this.ticks.set(new Map([...this.ticks()].filter(([id]) => ok.has(id))));
+    }
     else for (const id of Object.keys(this.crEdits)) if (!r.crs.some(c => c.id === +id)) delete this.crEdits[+id];
     if (!sameRa) {
       // A different RA: start on its first CR, on the lines to fix when it has any.
-      const first = r.crs[0];
+      const first = r.crs.find(c => c.id === this.openCrId) ?? r.crs[0];
+      this.openCrId = null;
       this.selCrId.set(first?.id ?? null);
+      this.ticks.set(new Map());
       this.lineFilter.set(first && this.toFix(first) ? 'review' : 'all');
       this.query.set('');
       this.clearSel();
@@ -701,6 +805,8 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
     const input = e.target as HTMLInputElement, file = input.files?.[0];
     input.value = '';
     if (!file) return;
+    if (c.lines.some(l => l.adjustStatus === 'Approved')
+        && !confirm(`CR ${c.receiptNo} has accepted lines (approved adjustment). A new RA Excel rebuilds its lines and drops those acceptances. Replace it?`)) return;
     const x = this.edit(c);
     this.run(this.api.uploadCr(this.ra()!.id, c.id, file, x.receiptNo.trim(), x.dcrNo.trim(), this.iso(x.receiptDate)), `CR ${c.receiptNo}: RA Excel replaced, lines re-checked.`,
       () => delete this.crEdits[c.id]);
@@ -752,11 +858,86 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
   doReturn() { this.run(this.api.returnRa(this.ra()!.id, this.returnReason.trim()), 'Returned to the Custodian Verifier.', () => { this.returnVisible = false; this.returnReason = ''; }); }
   doVoid() { this.run(this.api.voidRa(this.ra()!.id, this.voidReason.trim()), 'Voided.', () => { this.voidVisible = false; this.voidReason = ''; }); }
 
+  // ── Escalate for adjustment (Custodian Verifier → CNC Manager → Finance Manager) ──
+
+  /** A Needs-review line of an editable RA, not being fetched, in no request, while its CR has no open request. */
+  canTick(c: RemittanceCrDto, l: RemittanceLineDto, r: RemittanceDto | null = this.ra()) {
+    return !!r?.canEdit && !c.openAdjustment && !l.adjustStatus && !this.matches(l) && !l.flags.includes('Fetching');
+  }
+  canTickCr(c: RemittanceCrDto) { return !!this.ra()?.canEdit && !c.openAdjustment && c.lines.some(l => this.canTick(c, l)); }
+  tickable(c: RemittanceCrDto) { return this.rows().filter(l => this.canTick(c, l)); }
+  isTicked(l: RemittanceLineDto) { return this.ticks().has(l.id); }
+  remarkOf(l: RemittanceLineDto) { return this.ticks().get(l.id) || null; }
+  tick(l: RemittanceLineDto, on: boolean) {
+    const m = new Map(this.ticks());
+    if (on) m.set(l.id, m.get(l.id) ?? ''); else m.delete(l.id);
+    this.ticks.set(m);
+  }
+  allTicked(c: RemittanceCrDto) { const t = this.tickable(c); return t.length > 0 && t.every(l => this.isTicked(l)); }
+  tickAll(c: RemittanceCrDto, on: boolean) {
+    const m = new Map(this.ticks());
+    for (const l of this.tickable(c)) { if (on) m.set(l.id, m.get(l.id) ?? ''); else m.delete(l.id); }
+    this.ticks.set(m);
+  }
+  setRemark(l: RemittanceLineDto, code: string | null) {
+    const m = new Map(this.ticks());
+    m.set(l.id, code ?? '');
+    this.ticks.set(m);
+  }
+  tickedLines(c: RemittanceCrDto) { return c.lines.filter(l => this.isTicked(l)); }
+  escalateReady(c: RemittanceCrDto) { const t = this.tickedLines(c); return t.length > 0 && t.every(l => !!this.remarkOf(l)); }
+  escalateHint(c: RemittanceCrDto) {
+    const t = this.tickedLines(c);
+    return !t.length ? 'Tick the Needs-review lines to proceed with payment'
+      : t.some(l => !this.remarkOf(l)) ? 'Choose a remark for every ticked line'
+      : this.dirtyHeader() ? 'Save the payment first' : `Send ${t.length} line(s) to the CNC Manager, then the Finance Manager`;
+  }
+  openEscalate(c: RemittanceCrDto) {
+    if (this.dirtyHeader()) { this.toast.add({ severity: 'warn', summary: 'RA', detail: 'Save the payment first.' }); return; }
+    this.escalateCr.set(c);
+    this.escalateNote = '';
+    this.escalateVisible = true;
+  }
+  doEscalate() {
+    const c = this.escalateCr(), r = this.ra();
+    if (!c || !r) return;
+    const lines = this.tickedLines(c).map(l => ({ lineId: l.id, remark: this.remarkOf(l)! }));
+    this.run(this.api.escalate(r.id, c.id, lines, this.escalateNote.trim() || null), `${lines.length} line(s) escalated to the CNC Manager.`,
+      () => { this.escalateVisible = false; this.ticks.set(new Map()); });
+  }
+  openDecision(kind: 'approve' | 'reject' | 'cancel', a: RemittanceAdjustmentDto) {
+    this.decision = kind;
+    this.decisionAdj = a;
+    this.decisionComment = '';
+    this.decisionVisible = true;
+  }
+  decisionTitle() {
+    const a = this.decisionAdj;
+    return this.decision === 'reject' ? 'Reject adjustment' : this.decision === 'cancel' ? 'Cancel adjustment request'
+      : a?.canApproveFinance ? 'Approve and accept the lines' : 'Approve (CNC Manager)';
+  }
+  doDecision() {
+    const a = this.decisionAdj;
+    if (!a) return;
+    const note = this.decisionComment.trim() || null;
+    const call = this.decision === 'approve' ? this.api.approveAdjustment(a.id, note)
+      : this.decision === 'reject' ? this.api.rejectAdjustment(a.id, note ?? '') : this.api.cancelAdjustment(a.id, note);
+    const done = this.decision === 'approve' ? (a.canApproveFinance ? 'Approved — the lines are accepted.' : 'Approved — sent to the Finance Manager.')
+      : this.decision === 'reject' ? 'Rejected — the lines are back in Needs review.' : 'Request cancelled.';
+    this.run(call, done, () => { this.decisionVisible = false; this.decisionAdj = null; });
+  }
+  adjLabel(s: string) { return ADJUST_STATUS_LABELS[s as keyof typeof ADJUST_STATUS_LABELS] ?? s; }
+  remarkLabel(code: string | null) { return adjustRemarkLabel(code); }
+  /** The CR's latest request, when it was rejected (shown until a new one is made). */
+  lastRejected(c: RemittanceCrDto) { const a = c.adjustments?.[0]; return a?.status === 'Rejected' ? a : null; }
+  flagsText(l: RemittanceLineDto) { return l.flags.map(f => this.flagLabel(f, l)).join(' · '); }
+
   // ── view helpers ──
 
   pickCr(id: number, f?: LineFilter) {
     const c = this.ra()?.crs.find(x => x.id === id);
     if (!c) return;
+    if (id !== this.selCr()?.id) this.ticks.set(new Map());
     this.selCrId.set(id);
     this.clearSel();
     this.lineFilter.set(f ?? (this.toFix(c) ? 'review' : 'all'));
@@ -850,7 +1031,7 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
     ];
   }
   /** No flags but the RFC one: it matches its invoice, so it's applied (its returns wait for their RFC). */
-  matches(l: RemittanceLineDto) { return l.flags.every(f => SOFT_FLAGS.includes(f)); }
+  matches(l: RemittanceLineDto) { return l.flags.every(f => SOFT_FLAGS.includes(f)) || l.adjustStatus === 'Approved'; }
   /** The RFC flag says which side is missing (user 2026-12-03): the RFC issued in BMS (posted in A/R) vs the return
    *  declared in the RA Excel (RFC/BO/RTV deduction). */
   flagLabel(f: RemittanceFlag, l?: RemittanceLineDto) {
@@ -941,7 +1122,7 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
     const headers = ['Row', 'Invoice', 'BIR series', 'Branch', 'Cust key (RA)', 'Cust key (system)', 'Customer', 'Date (RA)', 'Date (system)',
       'Gross (RA)', 'System', 'CEWT', 'RFC/BO/RTV', 'Other', 'Deductions', 'Net', 'Variance',
       'RFC (A/R)', 'Other receipts', 'Open balance', 'Expected amt.', 'Over by', 'Check',
-      'RFC #s', 'Other receipts (who)', 'Deduction details', 'With TTC'];
+      'RFC #s', 'Other receipts (who)', 'Deduction details', 'With TTC', 'Adjustment', 'Adjustment remark', 'Accepted amount'];
     const rows = this.rows().map(l => [
       l.rowNo, l.docNo || null, l.birSeries, l.siteCode ?? l.whseNo, l.custKey, l.systemCustKey, l.systemCustName, this.fullDate(l.docDate), this.fullDate(l.systemDocDate),
       l.gross, l.systemTotal, this.neg(l.cewt), this.neg(l.rfcBoRtv), this.neg(l.other), this.neg(this.dedTotal(l)), l.net, this.variance(l),
@@ -951,10 +1132,13 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
       l.appliedElsewhere ?? '',
       l.deductions.length ? this.dedTip(l) : '',
       l.ttc ? 'T' : '',
+      l.adjustStatus === 'Approved' ? 'Accepted' : l.adjustStatus === 'Pending' ? 'Waiting for approval' : '',
+      l.adjustRemark ? this.remarkLabel(l.adjustRemark) : '',
+      l.acceptedAmount,
     ]);
     const view = this.lineFilter() === 'review' ? 'needs review' : this.lineFilter() === 'ok' ? 'matched' : '';
     const name = `RA ${r.id} ${r.chainName || ''} - CR ${c.receiptNo || c.id}` + (view ? ` (${view})` : '') + (this.query().trim() ? ' (search)' : '');
-    this.exporter.exportExcelRows(name.replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim(), 'Lines', headers, rows, [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
+    this.exporter.exportExcelRows(name.replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim(), 'Lines', headers, rows, [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 29]);
   }
   homsText(p: HomsPostingDto) {
     const name = `HOMS ${p.kind}${p.docNo ? ' ' + p.docNo : ''}`;

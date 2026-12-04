@@ -25,7 +25,8 @@ public class CollectionsController(CollectionService collections) : ControllerBa
         user.HasClaim("permission", "pdc-tag"),
         user.HasClaim("permission", "pdc-confirm"),
         user.HasClaim("permission", "collections-ra-encode"),
-        user.HasClaim("permission", "collections-view"));
+        user.HasClaim("permission", "collections-view"),
+        user.HasClaim("permission", "collections-ra-adjust"));
 
     private IActionResult Result<T>((T? data, string? error) r) =>
         r.error is null ? Ok(new { success = true, data = r.data }) : BadRequest(new { success = false, message = r.error });
