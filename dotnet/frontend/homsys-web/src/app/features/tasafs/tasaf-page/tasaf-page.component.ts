@@ -28,7 +28,7 @@ import { FormLayoutItem, cellStyle, defaultItems, mergeLayout } from '../../../c
 import { FormDesignerComponent } from '../../../shared/form-designer/form-designer.component';
 import { ResizableColumnsDirective } from '../../../shared/resizable-columns.directive';
 import { TASAF_FIELDS, TASAF_FORM_KEY } from './tasaf-layout';
-import { buildTasafPdf } from './tasaf-pdf';
+import { buildTasafPdf, isFreeGoodsProgram, isTradeDealProgram } from './tasaf-pdf';
 import { TasafWorksheetService } from '../../../core/services/tasaf-worksheet.service';
 import { TasafWorksheetListItem, TasafWorksheetType } from '../../../core/models/tasaf-worksheet.model';
 import {
@@ -371,14 +371,24 @@ function blankProduct(): TasafProduct {
               @if (!readonly()) { <p-button label="Add SKU" icon="pi pi-plus" size="small" [text]="true" (onClick)="addProduct()" /> }
             </div>
             @if (m.products.length) {
-              <table class="lines" appResizableColumns="tasaf-products">
+              @let fg = isFreeGoods();
+              <!-- Re-created when the program type switches column sets, so each set keeps its own column widths. -->
+              @for (fgKey of [fg]; track fgKey) {
+              <table class="lines" [appResizableColumns]="fg ? 'tasaf-products-fg' : 'tasaf-products'">
                 <thead><tr>
                   <th style="width:9rem">ProdNo <span class="req">*</span></th><th>SKU <span class="req">*</span></th>
+                  @if (fg) {
+                    <th class="num" [pTooltip]="tradeDeal() ? 'Minimum order (cases) to get the free goods' : 'Minimum order (cases) to get the free goods; 0 = no minimum'">MINimum QTY (Cs) <span class="req">*</span></th>
+                    <th class="num" pTooltip="Free goods (cases) given">Freegood (Cs) <span class="req">*</span></th>
+                    <th style="width:9rem" pTooltip="The SKU given as free goods (defaults to the ProdNo bought)">Freegood ProdNo <span class="req">*</span></th>
+                    <th>Freegood SKU</th>
+                  } @else {
                   <th class="num">P3 Mo Avg (Cs) <span class="req">*</span></th>
                   <th class="num" pTooltip="Sales of the SKU in the same period last year, for the planned promo duration">SPLY (Cs)</th>
                   <th class="num">Promoted Vol (Cs) <span class="req">*</span></th><th class="num">Incr Vol (Cs) <span class="req">*</span></th>
                   <th class="num">LSP / Case <span class="req">*</span></th><th class="num">Promoted Value</th>
                   @if (isDiscountDeal()) { <th class="num" pTooltip="Discount % BMS gives on this SKU (Invoice Deduction); applied only while the Promoted Vol is not used up">Disc % <span class="req">*</span></th> }
+                  }
                   <th></th>
                 </tr></thead>
                 <tbody>
@@ -400,7 +410,27 @@ function blankProduct(): TasafProduct {
                           <ng-template let-s pTemplate="selectedItem">{{ s.cProdNo }}</ng-template>
                         </p-select>
                       </td>
-                      <td><input pInputText [(ngModel)]="p.sku" class="w-full" maxlength="100" /></td>
+                      <td><input pInputText [ngModel]="p.sku" class="w-full" readonly tabindex="-1" pTooltip="Filled from the ProdNo" tooltipPosition="top" /></td>
+                      @if (fg) {
+                        <td><p-inputNumber [(ngModel)]="p.minQtyCs" [maxFractionDigits]="2" [min]="0" inputStyleClass="numin" [disabled]="readonly()" /></td>
+                        <td><p-inputNumber [(ngModel)]="p.freeGoodsCs" [maxFractionDigits]="2" [min]="0" inputStyleClass="numin" [disabled]="readonly()" /></td>
+                        <td>
+                          <p-select [focusOnHover]="false" [autofocusFilter]="false" [ngModel]="p.freeCProdNo || null" (ngModelChange)="pickFreeProduct(p, $event)"
+                            [options]="productOptions()" optionValue="cProdNo" optionLabel="label" [filter]="true"
+                            filterBy="cProdNo,prodDesc,packSize,categoryName" [virtualScroll]="productOptions().length > 500" [virtualScrollItemSize]="48" scrollHeight="20rem" panelStyleClass="opt2-panel"
+                            [placeholder]="productOptions().length ? 'Select' : 'No SKUs'" appendTo="body" styleClass="w-full"
+                            [panelStyle]="{ minWidth: '30rem' }" [loading]="productLoading()" [disabled]="readonly()">
+                            <ng-template let-s pTemplate="item">
+                              <div class="cust-opt" [title]="s.cProdNo + ' — ' + s.prodDesc + ' ' + s.packSize">
+                                <span><strong>{{ s.cProdNo }}</strong> — {{ s.prodDesc }} {{ s.packSize }}</span>
+                                <small class="muted">{{ s.category }}@if (s.categoryName) { · {{ s.categoryName }} }</small>
+                              </div>
+                            </ng-template>
+                            <ng-template let-s pTemplate="selectedItem">{{ s.cProdNo }}</ng-template>
+                          </p-select>
+                        </td>
+                        <td><input pInputText [ngModel]="p.freeSku" class="w-full" readonly tabindex="-1" /></td>
+                      } @else {
                       <td><p-inputNumber [(ngModel)]="p.p3MoAvgCs" [maxFractionDigits]="2" [min]="0" inputStyleClass="numin" [disabled]="readonly()" /></td>
                       <td><p-inputNumber [(ngModel)]="p.splyCs" [maxFractionDigits]="2" [min]="0" inputStyleClass="numin" [disabled]="readonly()" /></td>
                       <td><p-inputNumber [(ngModel)]="p.promotedVolCs" [maxFractionDigits]="2" [min]="0" inputStyleClass="numin" [disabled]="readonly()" /></td>
@@ -416,14 +446,16 @@ function blankProduct(): TasafProduct {
                       @if (isDiscountDeal()) {
                         <td><p-inputNumber [(ngModel)]="p.discPct" [minFractionDigits]="0" [maxFractionDigits]="2" [min]="0" [max]="100" suffix="%" inputStyleClass="numin" [disabled]="readonly()" /></td>
                       }
+                      }
                       <td>@if (!readonly()) { <p-button icon="pi pi-trash" [text]="true" severity="danger" size="small" (onClick)="m.products.splice(i, 1)" /> }</td>
                     </tr>
                   }
                 </tbody>
               </table>
+              }
               <!-- Every picked store must have one price per SKU: offer to keep the stores of one price. -->
               @if (!readonly()) {
-                @for (x of mixedSkus(); track x.cProdNo) {
+                @for (x of isFreeGoods() ? [] : mixedSkus(); track x.cProdNo) {
                   <div class="lsp-mixed">
                     <i class="pi pi-exclamation-triangle"></i>
                     <span><strong>{{ x.cProdNo }}</strong>: the picked stores have different prices — keep only one price:</span>
@@ -712,6 +744,11 @@ function blankProduct(): TasafProduct {
                         <td class="num">{{ s.usedCs | number:'1.0-2' }}</td><td class="num">{{ s.returnedCs ? (s.returnedCs | number:'1.0-2') : '—' }}</td><td class="num" [class.warn-text]="s.remainingCs <= 0">{{ s.remainingCs | number:'1.0-2' }}</td></tr>
                     }
                   </tbody>
+                  @if (dealTotals(); as tt) {
+                    <tfoot class="deal-tot"><tr><td colspan="3"><strong>Total</strong></td><td class="num"><strong>{{ tt.quotaCs | number:'1.0-2' }}</strong></td>
+                      <td class="num"><strong>{{ tt.usedCs | number:'1.0-2' }}</strong></td><td class="num"><strong>{{ tt.returnedCs | number:'1.0-2' }}</strong></td>
+                      <td class="num" [class.warn-text]="tt.remainingCs <= 0"><strong>{{ tt.remainingCs | number:'1.0-2' }}</strong></td></tr></tfoot>
+                  }
                 </table>
               }
               <h4 class="deal-sub">Invoices that used it ({{ u.invoices.length }})</h4>
@@ -726,6 +763,11 @@ function blankProduct(): TasafProduct {
                         <td class="num">{{ i.discAmt | number:'1.2-2' }}</td><td class="num">{{ i.fgQty | number:'1.0-2' }}</td></tr>
                     }
                   </tbody>
+                  @if (dealTotals(); as tt) {
+                    <tfoot class="deal-tot"><tr><td colspan="6"><strong>Total</strong></td><td class="num"><strong>{{ tt.qtyCs | number:'1.0-2' }}</strong></td>
+                      <td class="num"><strong>{{ tt.qtyPc | number:'1.0-0' }}</strong></td><td class="num"><strong>{{ tt.invReturnedCs | number:'1.0-2' }}</strong></td>
+                      <td class="num"><strong>{{ tt.discAmt | number:'1.2-2' }}</strong></td><td class="num"><strong>{{ tt.fgQty | number:'1.0-2' }}</strong></td></tr></tfoot>
+                  }
                 </table>
               } @else { <small class="muted">No invoice has used this deal yet.</small> }
             }
@@ -807,6 +849,7 @@ function blankProduct(): TasafProduct {
     .deal-sub { margin: .75rem 0 .3rem; font-size: .85rem; color: #800000; }
     .tpar-tbl th, .tpar-tbl td { padding: .3rem .5rem; text-align: left; }
     .tpar-tbl .num { text-align: right; }
+    .deal-tot td { border-top: 1px solid var(--p-surface-border); }
     .card { background: var(--p-surface-card); border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 0.85rem; }
     .card h3 { margin: 0 0 0.6rem; font-size: 0.95rem; color: #800000; }
     .sec-head { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.4rem; }
@@ -1778,8 +1821,16 @@ export class TasafPageComponent implements OnInit, OnDestroy {
     if ((cProdNo ?? '') !== p.cProdNo) { p.lspPerCase = 0; p.lspComputed = null; }
     p.cProdNo = cProdNo ?? '';
     this.schedulePrices();
-    if (!o) return;
+    if (!o) { p.sku = ''; return; }
     p.sku = `${o.prodDesc} ${o.packSize}`.trim();
+    // Free-goods types: the free SKU defaults to the SKU bought.
+    if (this.isFreeGoods() && !p.freeCProdNo) { p.freeCProdNo = p.cProdNo; p.freeSku = p.sku; }
+  }
+  /** Free-goods types: the SKU given free (its description is read-only, from the product master). */
+  pickFreeProduct(p: TasafProduct, cProdNo: string | null) {
+    const o = this.productOptions().find(x => x.cProdNo === cProdNo);
+    p.freeCProdNo = cProdNo ?? '';
+    p.freeSku = o ? `${o.prodDesc} ${o.packSize}`.trim() : '';
   }
 
   // ── LSP / Case = the picked stores' price ──────────────────
@@ -1875,6 +1926,10 @@ export class TasafPageComponent implements OnInit, OnDestroy {
     const n = (this.list('program-types').find(o => o.id === this.m.programTypeId)?.name ?? '').trim().toUpperCase();
     return n.startsWith('ACCOUNT SUPPORT') || n === 'CONVENTION';
   }
+  /** FREE GOODS (only for samples or incentive payment) / PROMO- Trade- Case/Trade Deal: products are ProdNo, SKU, Min Qty and Free goods
+   *  only, and the Computation is entered (TasafService.IsFreeGoodsProgram). */
+  isFreeGoods() { return isFreeGoodsProgram(this.list('program-types').find(o => o.id === this.m.programTypeId)?.name); }
+  tradeDeal()   { return isTradeDealProgram(this.list('program-types').find(o => o.id === this.m.programTypeId)?.name); }
   // ── Cost Details descriptions per program type ─────────────
   /**
    * The cost-description group of the picked program type — cost types are named "<Group> - <Item>":
@@ -1915,7 +1970,7 @@ export class TasafPageComponent implements OnInit, OnDestroy {
       detail: `${cleared} cost description${cleared === 1 ? '' : 's'} cleared — not used by this program type.` });
   }
 
-  hasProducts()      { return !this.isSupport() && this.m.products.some(p => !!(p.cProdNo?.trim() || p.sku?.trim())); }
+  hasProducts()      { return !this.isSupport() && !this.isFreeGoods() && this.m.products.some(p => !!(p.cProdNo?.trim() || p.sku?.trim())); }
   promotedValue()    { return this.hasProducts() ? this.m.products.reduce((s, p) => s + (p.promotedVolCs || 0) * (p.lspPerCase || 0), 0) : (this.m.promotedValue ?? 0); }
   /** Σ P3Mo Avg (cs) × LSP — SPLY when a (seasonal) SKU has no P3M — else as entered. Same as the server. */
   prePromoSales()    { return this.hasProducts() ? this.m.products.reduce((s, p) => s + (p.p3MoAvgCs ?? p.splyCs ?? 0) * (p.lspPerCase || 0), 0) : (this.m.prePromoSales ?? 0); }
@@ -1950,6 +2005,18 @@ export class TasafPageComponent implements OnInit, OnDestroy {
 
   // ── BMS deal (dealcode) ──
   protected dealUsage = signal<TasafDealUsageView | null>(null);
+  /** Footer totals of the BMS Deal SKU table and the "Invoices that used it" table. */
+  protected dealTotals = computed(() => {
+    const u = this.dealUsage();
+    if (!u) return null;
+    const sum = <T>(xs: T[], f: (x: T) => number | null | undefined) => xs.reduce((a, x) => a + (f(x) || 0), 0);
+    return {
+      quotaCs: sum(u.skus, s => s.quotaCs), usedCs: sum(u.skus, s => s.usedCs),
+      returnedCs: sum(u.skus, s => s.returnedCs), remainingCs: sum(u.skus, s => s.remainingCs),
+      qtyCs: sum(u.invoices, i => i.qtyCs), qtyPc: sum(u.invoices, i => i.qtyPc), invReturnedCs: sum(u.invoices, i => i.returnedCs),
+      discAmt: sum(u.invoices, i => i.discAmt), fgQty: sum(u.invoices, i => i.fgQty),
+    };
+  });
   /** Invoice Deduction = % discount deal in BMS: each SKU needs its Discount %. */
   isDiscountDeal() { return this.payType === 'payInvDeductionAp' && !this.isSupport(); }
   loadDealUsage(id: number) {
@@ -2009,8 +2076,16 @@ export class TasafPageComponent implements OnInit, OnDestroy {
   productRowsMissing(): string[] {
     const out: string[] = [];
     if (this.isSupport()) return out; // no products for Account Support & Convention
+    const fg = this.isFreeGoods(), needMin = this.tradeDeal();
     this.m.products.forEach((p, i) => {
       if (!p.cProdNo?.trim() && !p.sku?.trim()) return; // blank row — dropped on save
+      if (fg) {
+        const m = [!p.cProdNo?.trim() && 'ProdNo', !p.sku?.trim() && 'SKU',
+          (p.minQtyCs == null || (needMin && !(p.minQtyCs > 0))) && (needMin ? 'Min Qty above 0' : 'Min Qty'),
+          !((p.freeGoodsCs ?? 0) > 0) && 'Free goods', !p.freeCProdNo?.trim() && 'Freegood ProdNo'].filter(Boolean);
+        if (m.length) out.push(`row ${i + 1}: ${m.join(', ')}`);
+        return;
+      }
       const miss = [
         !p.cProdNo?.trim() && 'ProdNo', !p.sku?.trim() && 'SKU',
         p.p3MoAvgCs == null && 'P3 Mo Avg',
@@ -2030,7 +2105,7 @@ export class TasafPageComponent implements OnInit, OnDestroy {
         detail: `Complete every product column before submitting — ${rows.join('; ')}.` });
       return;
     }
-    const mixed = this.isSupport() ? [] : this.mixedSkus();
+    const mixed = this.isSupport() || this.isFreeGoods() ? [] : this.mixedSkus();
     if (mixed.length) {
       this.messageSvc.add({ severity: 'warn', summary: 'LSP / Case', life: 8000,
         detail: `The picked Cust Keys have different prices for ${mixed.map(x => x.cProdNo).join(', ')} — keep only stores with the same price (see under Participating Products).` });

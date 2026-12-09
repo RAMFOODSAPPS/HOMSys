@@ -77,7 +77,16 @@ public static class TasafEmailRenderer
         ]));
 
         // Participating Products
-        if (!support && d.Products.Count > 0)
+        if (!support && d.Products.Count > 0 && TasafService.IsFreeGoodsProgram(d.ProgramTypeName ?? ""))
+        {
+            sb.Append(Section("Participating Products"));
+            sb.Append(Table(
+                ["ProdNo", "SKU", "Min Qty (Cs)", "Free goods (Cs)", "Free goods ProdNo", "Free goods SKU"],
+                [false, false, true, true, false, false],
+                d.Products.Select(p => new[] { p.CProdNo, p.Sku, Num(p.MinQtyCs), Num(p.FreeGoodsCs), p.FreeCProdNo ?? "", p.FreeSku ?? "" }).ToList(),
+                ["Total", "", "", Num(d.Products.Sum(p => p.FreeGoodsCs ?? 0)), "", ""]));
+        }
+        else if (!support && d.Products.Count > 0)
         {
             sb.Append(Section("Participating Products"));
             sb.Append(Table(

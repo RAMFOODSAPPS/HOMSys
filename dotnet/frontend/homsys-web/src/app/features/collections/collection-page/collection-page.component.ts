@@ -18,6 +18,8 @@ import { TooltipModule } from 'primeng/tooltip';
 import { CheckboxModule } from 'primeng/checkbox';
 import { MessageService } from 'primeng/api';
 import { GlobalToolbarService } from '../../../core/services/global-toolbar.service';
+import { GuideService } from '../../../core/services/guide.service';
+import { COLLECTION_GUIDE, COLLECTION_GUIDE_STEPS } from './collection-guide';
 import { TabBarService } from '../../../core/services/tab-bar.service';
 import { CollectionService } from '../../../core/services/collection.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -70,7 +72,10 @@ const NEW_KEY = '/collections';
       <header class="rv-header">
         <div class="rv-header-in">
           <div class="rv-titles">
-            <div class="crumb">Collections / Receipts</div>
+            <div class="crumb">Collections / Receipts
+              <button type="button" class="guide-btn" data-guide="col-guide" (click)="showGuide()" pTooltip="Step-by-step guide to this page" tooltipPosition="bottom">
+                <i class="pi pi-question-circle"></i> Guide</button>
+            </div>
             <div class="rv-title-row">
               @if (col(); as c) {
                 <h1>{{ c.receiptType }} {{ c.receiptNo }} <span class="dot-sep">·</span> {{ c.siteName }}</h1>
@@ -236,12 +241,12 @@ const NEW_KEY = '/collections';
             <form [formGroup]="form" autocomplete="off" class="card">
               <div class="card-h">Receipt details</div>
               <div class="fields three">
-                <div class="field">
+                <div class="field" data-guide="col-receipt-type">
                   <span>Receipt type</span>
                   <p-select formControlName="receiptType" [options]="receiptTypes" optionLabel="label" optionValue="value"
                     styleClass="w-full" (onChange)="onReceiptTypeChange()" />
                 </div>
-                <div class="field">
+                <div class="field" data-guide="col-receipt-no">
                   <span>Receipt no.</span>
                   <input pInputText formControlName="receiptNo" maxlength="20" placeholder="As printed on the receipt" class="mono" />
                 </div>
@@ -249,11 +254,11 @@ const NEW_KEY = '/collections';
                   <span>Receipt date</span>
                   <p-datepicker formControlName="receiptDate" dateFormat="mm/dd/yy" appendTo="body" [showIcon]="!readOnly()" styleClass="w-full" inputStyleClass="mono" />
                 </div>
-                <div class="field">
+                <div class="field" data-guide="col-mode">
                   <span>Payment mode</span>
                   <p-select formControlName="paymentMode" [options]="modeOptions()" optionLabel="label" optionValue="value" styleClass="w-full" />
                 </div>
-                <div class="field">
+                <div class="field" data-guide="col-branch">
                   <span>Branch</span>
                   <p-select formControlName="siteId" [options]="sites()" optionLabel="name" optionValue="id" placeholder="Select branch" styleClass="w-full" />
                 </div>
@@ -277,7 +282,7 @@ const NEW_KEY = '/collections';
               </div>
 
               @if (isCheck()) {
-                <div class="sub-box">
+                <div class="sub-box" data-guide="col-check">
                   <div class="sub-title">Check</div>
                   <div class="fields auto">
                     <div class="field"><span>Bank (drawee)</span><input pInputText formControlName="bank" maxlength="50" /></div>
@@ -290,7 +295,7 @@ const NEW_KEY = '/collections';
               }
 
               @if (raw().receiptType === 'CR' || !readOnly()) {
-                <div class="sub-box">
+                <div class="sub-box" data-guide="col-deposit">
                   @if (raw().receiptType === 'CR') {
                     <div class="sub-title">Deposit <span class="muted">· bank statement as of {{ asOf() ? (asOf() | date:'MM/dd/yyyy') : '—' }}</span></div>
                   } @else {
@@ -329,14 +334,14 @@ const NEW_KEY = '/collections';
                 <div class="fields three"><ng-container *ngTemplateOutlet="amountField" /></div>
               }
               <ng-template #amountField>
-                <div class="field">
+                <div class="field" data-guide="col-amount">
                   <span>Amount received</span>
                   <p-inputnumber formControlName="amount" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" styleClass="w-full" inputStyleClass="mono num-in" />
                 </div>
               </ng-template>
             </form>
 
-            <section class="card clip">
+            <section class="card clip" data-guide="col-invoices">
               <div class="card-h between"><span>Applied to invoices</span><span class="count">{{ lines().length }} invoice{{ lines().length === 1 ? '' : 's' }}</span></div>
               @if (!readOnly() || multiCustomer()) {
                 <label class="multi-cust">
@@ -345,7 +350,7 @@ const NEW_KEY = '/collections';
                 </label>
               }
               @if (!readOnly()) {
-                <div class="fetch-bar">
+                <div class="fetch-bar" data-guide="col-fetch">
                   <p-inputnumber [(ngModel)]="fetchNo" [useGrouping]="false" placeholder="Invoice no." [disabled]="fetching() || !!fetched()"
                     (onBlur)="autoFetch()" (keydown.enter)="autoFetch()" />
                   <p-datepicker [ngModel]="fetchDate()" dateFormat="mm/dd/yy" placeholder="Invoice date" [showIcon]="true" [disabled]="true"
@@ -527,7 +532,7 @@ const NEW_KEY = '/collections';
           </div>
 
           <aside class="rv-side">
-            <section class="card">
+            <section class="card" data-guide="col-allocation">
               <div class="card-h">Allocation</div>
               <div class="alloc">
                 <div><span>Received</span><span class="mono">{{ raw().amount ?? 0 | number:'1.2-2' }}</span></div>
@@ -546,7 +551,7 @@ const NEW_KEY = '/collections';
               }
             </section>
 
-            <section class="card">
+            <section class="card" data-guide="col-docs">
               <div class="card-h between"><span>Supporting documents</span><span class="hint">PDF, JPG, PNG · 10 MB · photos are shrunk</span></div>
               <div class="files">
                 @if (col(); as c) {
@@ -662,6 +667,10 @@ const NEW_KEY = '/collections';
     </p-dialog>
   `,
   styles: [`
+    .guide-btn { margin-left: .6rem; border: 1px solid #e5c7c7; background: #fdf5f5; color: #800000; border-radius: 999px;
+      font-size: 11px; padding: 1px 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+    .guide-btn:hover { background: #f8e6e6; }
+    .guide-btn .pi { font-size: 11px; }
     /* Page styles live in styles.scss under .rv (Receipt Verification design). */
     :host { display: block; }
     .ra-pick { cursor: pointer; }
@@ -761,6 +770,9 @@ export class CollectionPageComponent implements OnInit, OnDestroy {
 
   /** Finance (verify / manage only) opens saved collections here but never creates one. */
   protected readonly canEncode = this.auth.isAdmin() || this.auth.hasPermission('collections-encode');
+  private tour = inject(GuideService);
+  /** Replay the first-time guide (Guide button). */
+  protected showGuide() { this.tour.start(COLLECTION_GUIDE, COLLECTION_GUIDE_STEPS); }
   /** Custodian Verifier: may start a Remittance Advice instead of a CR. */
   protected readonly canEncodeRa = this.auth.isAdmin() || this.auth.hasPermission('collections-ra-encode');
   protected readOnly = computed(() => this.col() ? !this.col()!.canEdit : !this.canEncode);
@@ -840,6 +852,8 @@ export class CollectionPageComponent implements OnInit, OnDestroy {
     this.navSub = this.router.events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(() => this.handleNavState());
     this.tabBar.registerDirtyChecker(NEW_KEY, () => this.isNewDirty());
     this.syncToolbar();
+    // First-time guide: starts by itself for an encoder opening a new receipt, until finished or skipped.
+    if (this.canEncode && !(history.state as Record<string, unknown>)?.['collectionId']) void this.tour.autoStart(COLLECTION_GUIDE, COLLECTION_GUIDE_STEPS);
   }
 
   ngOnDestroy() {

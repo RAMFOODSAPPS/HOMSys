@@ -6,12 +6,13 @@ import { ModulebarComponent } from '../modulebar/modulebar.component';
 import { PageToolbarComponent } from '../page-toolbar/page-toolbar.component';
 import { AppTabBarComponent } from '../app-tab-bar/app-tab-bar.component';
 import { FooterComponent } from '../footer/footer.component';
+import { GuideTourComponent } from '../../shared/guide-tour/guide-tour.component';
 import { LayoutService } from '../../core/services/layout.service';
 
 @Component({
   selector: 'app-layout',
   standalone: true,
-  imports: [RouterOutlet, SidebarComponent, TopbarComponent, ModulebarComponent, PageToolbarComponent, AppTabBarComponent, FooterComponent],
+  imports: [RouterOutlet, SidebarComponent, TopbarComponent, ModulebarComponent, PageToolbarComponent, AppTabBarComponent, FooterComponent, GuideTourComponent],
   template: `
     <div class="layout-wrapper" [class.sb-open]="layout.sidebarVisible()">
       <app-topbar />
@@ -30,6 +31,7 @@ import { LayoutService } from '../../core/services/layout.service';
       </div>
       <app-footer />
     </div>
+    <app-guide-tour />
   `,
   styles: [`
     .layout-wrapper {

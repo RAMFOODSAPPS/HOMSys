@@ -271,6 +271,14 @@ public class TasafProduct
     public decimal PromotedValue { get; set; }
     /// <summary>Discount % for the BMS deal when the Mode of Payment is Invoice Deduction (e.g. 5.00 = 5%); null otherwise.</summary>
     public decimal? DiscPct { get; set; }
+    /// <summary>Free-goods program types only (FREE GOODS (only for samples or incentive payment), PROMO- Trade- Case/Trade Deal): minimum
+    /// order (cs) for the free goods; 0 = no minimum.</summary>
+    public decimal? MinQtyCs { get; set; }
+    /// <summary>Free-goods program types only: free goods (cs) given.</summary>
+    public decimal? FreeGoodsCs { get; set; }
+    /// <summary>Free-goods program types only: the SKU given free (ProdNo + description); "" otherwise.</summary>
+    public string FreeCProdNo { get; set; } = string.Empty;
+    public string FreeSku { get; set; } = string.Empty;
 }
 
 /// <summary>Cost Details row.</summary>

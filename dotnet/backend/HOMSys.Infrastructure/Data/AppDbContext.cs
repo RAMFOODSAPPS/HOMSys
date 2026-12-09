@@ -90,6 +90,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<HomsPosting> HomsPostings => Set<HomsPosting>();
     public DbSet<UserBranch> UserBranches => Set<UserBranch>();
     public DbSet<UserServicingBranch> UserServicingBranches => Set<UserServicingBranch>();
+    public DbSet<UserGuide> UserGuides => Set<UserGuide>();
     public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
     public DbSet<BankAccountSite> BankAccountSites => Set<BankAccountSite>();
     public DbSet<BankStatementUpload> BankStatementUploads => Set<BankStatementUpload>();
@@ -1022,6 +1023,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasKey(x => new { x.UserId, x.SiteId });
             e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Site).WithMany().HasForeignKey(x => x.SiteId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<UserGuide>(e =>
+        {
+            e.HasKey(x => new { x.UserId, x.GuideKey });
+            e.Property(x => x.GuideKey).HasMaxLength(50);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // ── OosSyncLine (bridge-synced oowkdet snapshot) ─────────────────────

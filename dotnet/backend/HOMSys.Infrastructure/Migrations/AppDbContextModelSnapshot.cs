@@ -8606,6 +8606,24 @@ namespace HOMSys.Infrastructure.Migrations
                         .HasPrecision(7, 2)
                         .HasColumnType("decimal(7,2)");
 
+                    b.Property<string>("FreeCProdNo")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasDefaultValue("");
+
+                    b.Property<decimal?>("FreeGoodsCs")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("FreeSku")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasDefaultValue("");
+
                     b.Property<decimal>("IncrVolCs")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -8618,6 +8636,10 @@ namespace HOMSys.Infrastructure.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("LspPerCase")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("MinQtyCs")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
@@ -9097,7 +9119,7 @@ namespace HOMSys.Infrastructure.Migrations
                             CreatedBy = "seed",
                             Description = "",
                             IsActive = true,
-                            Name = "Free Goods",
+                            Name = "FREE GOODS (only for samples or incentive payment)",
                             SortOrder = 12
                         },
                         new
@@ -9684,6 +9706,23 @@ namespace HOMSys.Infrastructure.Migrations
                     b.HasIndex("SiteId");
 
                     b.ToTable("UserBranches");
+                });
+
+            modelBuilder.Entity("HOMSys.Domain.Entities.UserGuide", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("GuideKey")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("CompletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("UserId", "GuideKey");
+
+                    b.ToTable("UserGuides");
                 });
 
             modelBuilder.Entity("HOMSys.Domain.Entities.UserRole", b =>
@@ -10792,6 +10831,17 @@ namespace HOMSys.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Site");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("HOMSys.Domain.Entities.UserGuide", b =>
+                {
+                    b.HasOne("HOMSys.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("User");
                 });

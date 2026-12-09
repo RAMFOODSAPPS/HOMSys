@@ -82,6 +82,7 @@ public static class DependencyInjection
         services.AddScoped<BirSeriesImporter>();
         services.AddScoped<UserBranchService>();
         services.AddScoped<HOMSys.Infrastructure.Data.UserServicingBranchService>();
+        services.AddScoped<HOMSys.Infrastructure.Data.UserGuideService>();
         services.AddScoped<HOMSys.Infrastructure.Data.TasafDashboardService>();
         services.AddScoped<HOMSys.Infrastructure.Data.TasafPostEvalService>();
         services.AddScoped<HOMSys.Application.Interfaces.ITasafPostEvalStarter>(sp => sp.GetRequiredService<HOMSys.Infrastructure.Data.TasafPostEvalService>());

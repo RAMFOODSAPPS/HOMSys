@@ -402,6 +402,10 @@ internal static class TasafModel
             e.Property(x => x.LspComputed).HasPrecision(18, 2);
             e.Property(x => x.PromotedValue).HasPrecision(18, 2);
             e.Property(x => x.DiscPct).HasPrecision(7, 2);
+            e.Property(x => x.MinQtyCs).HasPrecision(18, 2);
+            e.Property(x => x.FreeGoodsCs).HasPrecision(18, 2);
+            e.Property(x => x.FreeCProdNo).HasMaxLength(10).HasDefaultValue("");
+            e.Property(x => x.FreeSku).HasMaxLength(100).HasDefaultValue("");
         });
 
         ConfigureDeals(mb);
@@ -480,7 +484,7 @@ internal static class TasafModel
             "PROMO- Reseller- Bundling/Tie-Up", "PROMO- Trade- Case/Trade Deal",
             "ACCOUNT SUPPORT- Anniversary Support", "ACCOUNT SUPPORT- Opening Support",
             "ACCOUNT SUPPORT- Sponsorship", "Discount", "Listing Fee", "Convention",
-            "Near Ex Moveout", "Free Goods", "Others");
+            "Near Ex Moveout", "FREE GOODS (only for samples or incentive payment)", "Others");
         foreach (var pt in programTypes)
         {
             if (pt.Name.StartsWith("PROMO-")) pt.MaxCtsPercent = 8m;

@@ -926,14 +926,29 @@ public class TasafService(
         if (t.Concessions.Length == 0) m.Add("Concessions");
         if (t.Mechanics.Length == 0) m.Add("Program Mechanics");
         // Participating Products (optional section): every listed row needs every column but SPLY.
-        var badRows = t.Products.OrderBy(p => p.LineNo)
-            .Where(p => p.CProdNo.Length == 0 || p.Sku.Length == 0 || p.P3MoAvgCs is null
-                        || p.PromotedVolCs <= 0 || p.LspPerCase <= 0)
-            .Select(p => p.LineNo).ToList();
-        if (badRows.Count > 0)
-            m.Add($"Participating Products row {string.Join(", ", badRows)} (ProdNo, SKU, P3 Mo Avg, Promoted Vol, LSP / Case)");
+        // Free-goods program types list only ProdNo, SKU, Min Qty and Free goods (Trade Case / Trade Deal needs a minimum).
+        var freeGoods = IsFreeGoodsProgram(t.ProgramType?.Name ?? "");
+        if (freeGoods)
+        {
+            var needMin = IsTradeDealProgram(t.ProgramType?.Name ?? "");
+            var badFg = t.Products.OrderBy(p => p.LineNo)
+                .Where(p => p.CProdNo.Length == 0 || p.Sku.Length == 0 || p.MinQtyCs is null || (needMin && p.MinQtyCs <= 0)
+                            || p.FreeGoodsCs is null or <= 0 || p.FreeCProdNo.Length == 0)
+                .Select(p => p.LineNo).ToList();
+            if (badFg.Count > 0)
+                m.Add($"Participating Products row {string.Join(", ", badFg)} (ProdNo, SKU, Min Qty{(needMin ? " above 0" : "")}, Free goods, Free goods ProdNo)");
+        }
+        else
+        {
+            var badRows = t.Products.OrderBy(p => p.LineNo)
+                .Where(p => p.CProdNo.Length == 0 || p.Sku.Length == 0 || p.P3MoAvgCs is null
+                            || p.PromotedVolCs <= 0 || p.LspPerCase <= 0)
+                .Select(p => p.LineNo).ToList();
+            if (badRows.Count > 0)
+                m.Add($"Participating Products row {string.Join(", ", badRows)} (ProdNo, SKU, P3 Mo Avg, Promoted Vol, LSP / Case)");
+        }
         // Invoice Deduction = a % discount deal in BMS: every listed SKU needs its Discount %.
-        if (t.PayInvDeductionAp + t.PayInvDeductionSalesman > 0)
+        if (!freeGoods && t.PayInvDeductionAp + t.PayInvDeductionSalesman > 0)
         {
             var noPct = t.Products.OrderBy(p => p.LineNo).Where(p => p.DiscPct is null or <= 0).Select(p => p.LineNo).ToList();
             if (noPct.Count > 0) m.Add($"Discount % on Participating Products row {string.Join(", ", noPct)} (Invoice Deduction)");
@@ -950,6 +965,21 @@ public class TasafService(
         return n.StartsWith("ACCOUNT SUPPORT", StringComparison.OrdinalIgnoreCase)
             || n.Equals("Convention", StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>Program types whose Participating Products are ProdNo, SKU, Min Qty and Free goods (cs) only
+    /// (user 2026-12-09): "FREE GOODS (only for samples or incentive payment)" and "PROMO- Trade- Case/Trade Deal".</summary>
+    public static bool IsFreeGoodsProgram(string programTypeName)
+    {
+        var n = Squash(programTypeName);
+        return n.StartsWith("FREEGOODS") || IsTradeDealProgram(programTypeName);
+    }
+
+    /// <summary>"PROMO- Trade- Case/Trade Deal": free goods against a minimum order, so Min Qty must be above 0.</summary>
+    public static bool IsTradeDealProgram(string programTypeName) => Squash(programTypeName).StartsWith("PROMO-TRADE-CASE");
+
+    private static string Cut(string? s, int max) => (s ?? "").Trim() is var x && x.Length > max ? x[..max] : (s ?? "").Trim();
+
+    private static string Squash(string s) => new string(s.Where(c => !char.IsWhiteSpace(c)).ToArray()).ToUpperInvariant();
 
     private static bool IsOthers(TasafLookup? l) => l?.Name.StartsWith("Others", StringComparison.OrdinalIgnoreCase) ?? false;
 
@@ -1133,12 +1163,26 @@ public class TasafService(
 
         // Account Support & Convention: no products, no pre-promo / incremental sales
         // (Promoted Value is entered as the Annual Projected Sales).
-        if (dto.ProgramTypeId is int ptId && await lookups.GetByIdAsync(typeof(TasafProgramType), ptId) is TasafLookup pt
-            && IsSupportProgram(pt.Name))
+        var ptName = dto.ProgramTypeId is int ptId && await lookups.GetByIdAsync(typeof(TasafProgramType), ptId) is TasafLookup pt
+            ? pt.Name : "";
+        if (IsSupportProgram(ptName))
         {
             dto.Products = [];
             dto.PrePromoSales = null;
             dto.IncrementalSales = null;
+        }
+        // Free-goods program types: products carry ProdNo, SKU, Min Qty and Free goods only; the computation is entered.
+        var freeGoods = IsFreeGoodsProgram(ptName);
+        foreach (var p in dto.Products)
+        {
+            if (freeGoods)
+            {
+                p.P3MoAvgCs = null; p.SplyCs = null; p.PromotedVolCs = 0; p.IncrVolCs = 0; p.LspPerCase = 0; p.DiscPct = null;
+            }
+            else
+            {
+                p.MinQtyCs = null; p.FreeGoodsCs = null; p.FreeCProdNo = null; p.FreeSku = null;
+            }
         }
 
         var areaIds = (dto.AreaIds ?? []).Distinct().ToList();
@@ -1205,7 +1249,8 @@ public class TasafService(
             dto.PayFreeGoodsAp, dto.PayFreeGoodsSalesman, dto.PayOffInvoiceAp, dto.PayOffInvoiceSalesman };
         if (amounts.Any(a => a is < 0)
             || dto.Costs.Any(c => c.Amount < 0)
-            || dto.Products.Any(p => p.P3MoAvgCs < 0 || p.SplyCs < 0 || p.PromotedVolCs < 0 || p.LspPerCase < 0 || p.DiscPct < 0))
+            || dto.Products.Any(p => p.P3MoAvgCs < 0 || p.SplyCs < 0 || p.PromotedVolCs < 0 || p.LspPerCase < 0 || p.DiscPct < 0
+                                      || p.MinQtyCs < 0 || p.FreeGoodsCs < 0))
             return "Amounts and volumes cannot be negative.";
         if (dto.Products.Any(p => p.DiscPct > 100)) return "Discount % cannot be more than 100.";
 
@@ -1293,11 +1338,15 @@ public class TasafService(
                 LspPerCase    = p.LspPerCase,
                 LspComputed   = null, // set below from the picked stores
                 PromotedValue = Math.Round(p.PromotedVolCs * p.LspPerCase, 2),
-                DiscPct       = p.DiscPct is > 0 ? Math.Round(p.DiscPct.Value, 2) : null
+                DiscPct       = p.DiscPct is > 0 ? Math.Round(p.DiscPct.Value, 2) : null,
+                MinQtyCs      = p.MinQtyCs,
+                FreeGoodsCs   = p.FreeGoodsCs,
+                FreeCProdNo   = Cut(p.FreeCProdNo, 10),
+                FreeSku       = Cut(p.FreeSku, 100)
             });
 
         // LSP the picked stores actually have (one price) — kept so approvers see an overridden LSP.
-        if (t.Products.Count > 0 && t.Customers.Count > 0)
+        if (!freeGoods && t.Products.Count > 0 && t.Customers.Count > 0)
         {
             var priced = (await prices.PriceAsync(t.Products.Select(p => p.CProdNo), t.Customers.Select(c => c.CustKey), PriceDate(t)))
                 .ToDictionary(x => x.CProdNo, StringComparer.OrdinalIgnoreCase);
@@ -1312,7 +1361,7 @@ public class TasafService(
 
         // Computation — from the product table when it is filled, else as entered.
         t.TotalCost = t.Costs.Sum(c => c.Amount);
-        if (t.Products.Count > 0)
+        if (t.Products.Count > 0 && !freeGoods)
         {
             t.PromotedValue    = t.Products.Sum(p => p.PromotedValue);
             t.IncrementalSales = Math.Round(t.Products.Sum(p => p.IncrVolCs * p.LspPerCase), 2);
@@ -1416,7 +1465,8 @@ public class TasafService(
             {
                 CProdNo = p.CProdNo, Sku = p.Sku, P3MoAvgCs = p.P3MoAvgCs, SplyCs = p.SplyCs,
                 PromotedVolCs = p.PromotedVolCs, IncrVolCs = p.IncrVolCs, LspPerCase = p.LspPerCase, LspComputed = p.LspComputed,
-                PromotedValue = p.PromotedValue, DiscPct = p.DiscPct
+                PromotedValue = p.PromotedValue, DiscPct = p.DiscPct, MinQtyCs = p.MinQtyCs, FreeGoodsCs = p.FreeGoodsCs,
+                FreeCProdNo = p.FreeCProdNo, FreeSku = p.FreeSku
             }).ToList(),
             Deals = t.Deals.OrderBy(d => d.DealCode).Select(TasafDealDto.From).ToList(),
             DealCode = t.Deals.Count == 0 ? null

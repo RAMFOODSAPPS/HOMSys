@@ -31,6 +31,13 @@ public class TasafProductDto
     public decimal PromotedValue { get; set; }
     /// <summary>Discount % of the BMS deal (Mode of Payment = Invoice Deduction only).</summary>
     public decimal? DiscPct { get; set; }
+    /// <summary>Free-goods program types only (TasafService.IsFreeGoodsProgram): minimum order (cs); 0 = no minimum.</summary>
+    public decimal? MinQtyCs { get; set; }
+    /// <summary>Free-goods program types only: free goods (cs).</summary>
+    public decimal? FreeGoodsCs { get; set; }
+    /// <summary>Free-goods program types only: the SKU given free.</summary>
+    public string? FreeCProdNo { get; set; }
+    public string? FreeSku { get; set; }
 }
 
 /// <summary>POST tasafs/product-prices: price these SKUs for these stores.</summary>

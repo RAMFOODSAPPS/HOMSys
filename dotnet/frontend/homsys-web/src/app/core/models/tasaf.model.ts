@@ -26,6 +26,13 @@ export interface TasafProduct {
   promotedValue: number;
   /** Discount % of the BMS deal — only when the Mode of Payment is Invoice Deduction. */
   discPct?: number | null;
+  /** Free-goods program types only (FREE GOODS (only for samples or incentive payment), PROMO- Trade- Case/Trade Deal): minimum order (cs). */
+  minQtyCs?: number | null;
+  /** Free-goods program types only: free goods (cs). */
+  freeGoodsCs?: number | null;
+  /** Free-goods program types only: the SKU given free (ProdNo + description). */
+  freeCProdNo?: string | null;
+  freeSku?: string | null;
 }
 
 /** A BMS deal (dealcode) made from the Approved TASAF; the watcher uploads its DL zip to every branch. */

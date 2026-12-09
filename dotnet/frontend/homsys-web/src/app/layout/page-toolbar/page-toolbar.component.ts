@@ -21,7 +21,7 @@ import { GlobalToolbarService } from '../../core/services/global-toolbar.service
         <!-- CRUD actions -->
         <div class="action-group">
           @if (cfg().save) {
-            <p-button icon="pi pi-save" pTooltip="Save" tooltipPosition="bottom"
+            <p-button icon="pi pi-save" pTooltip="Save" tooltipPosition="bottom" data-guide="toolbar-save"
               [text]="true"
               [loading]="cfg().save!.loading ? cfg().save!.loading!() : false"
               [disabled]="cfg().save!.disabled ? cfg().save!.disabled!() : false"
