@@ -28,7 +28,7 @@ import { GlobalToolbarService } from '../../core/services/global-toolbar.service
               (onClick)="cfg().save!.onClick()" />
           }
           @if (cfg().submit) {
-            <p-button icon="pi pi-send" [pTooltip]="cfg().submit!.label" tooltipPosition="bottom"
+            <p-button icon="pi pi-send" [pTooltip]="cfg().submit!.label" tooltipPosition="bottom" data-guide="toolbar-submit"
               [text]="true"
               [loading]="cfg().submit!.loading ? cfg().submit!.loading!() : false"
               [disabled]="cfg().submit!.disabled ? cfg().submit!.disabled!() : false"

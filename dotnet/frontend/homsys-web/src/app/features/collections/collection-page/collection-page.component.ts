@@ -667,10 +667,6 @@ const NEW_KEY = '/collections';
     </p-dialog>
   `,
   styles: [`
-    .guide-btn { margin-left: .6rem; border: 1px solid #e5c7c7; background: #fdf5f5; color: #800000; border-radius: 999px;
-      font-size: 11px; padding: 1px 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
-    .guide-btn:hover { background: #f8e6e6; }
-    .guide-btn .pi { font-size: 11px; }
     /* Page styles live in styles.scss under .rv (Receipt Verification design). */
     :host { display: block; }
     .ra-pick { cursor: pointer; }

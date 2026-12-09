@@ -1,0 +1,48 @@
+import { GuideStep } from '../../../core/services/guide.service';
+
+/** Key of the TASAF form guide (GuideService / api/guides). */
+export const TASAF_GUIDE = 'tasaf-entry';
+
+/** First-time guide of the TASAF form (user 2026-12-09). Targets = `tasaf-<layout key>` on each form cell. */
+export const TASAF_GUIDE_STEPS: GuideStep[] = [
+  { title: 'Welcome to TASAF',
+    text: 'The Trade Activity Spend Approval Form asks approval for a trade activity and its budget.\n\nYou fill it in and submit it; the approvers sign one after the other. Once Approved, its deal code goes to the branches (BMS) and the TPARs are filed against it.\n\nUse Next / Back (or the arrow keys). Replay any time with the Guide button.' },
+  { target: 'tasaf-title', optional: true, title: 'Activity Title',
+    text: 'A short name for the activity, e.g. "SVI Christmas Price-Off – Tomato Sauce".' },
+  { target: 'tasaf-start', optional: true, title: 'Program dates',
+    text: 'The start and end dates of the activity. The duration is computed, and the store prices (LSP) are taken as of the start date.' },
+  { target: 'tasaf-salesGroup', optional: true, title: 'Sales Group',
+    text: 'Your sales group (filled in when you belong to only one). It decides which areas and chains you can pick, and who approves the TASAF.' },
+  { target: 'tasaf-area', optional: true, title: 'Area',
+    text: 'One or more areas of your sales group. Only the chains selling in the picked areas are offered next.' },
+  { target: 'tasaf-chain', optional: true, title: 'Customer / Chain',
+    text: 'The chain(s) the activity is for. The number next to each chain is its store count in the picked areas.' },
+  { target: 'tasaf-custKey', optional: true, title: 'Cust Key (stores)',
+    text: 'The participating stores. All picked stores must have the same price per SKU — if not, the form offers to keep only the stores of one price.' },
+  { target: 'tasaf-branches', optional: true, title: 'Branch(es)',
+    text: 'The branches serving those stores. For chains with a store list this fills in by itself from the picked stores.' },
+  { target: 'tasaf-programType', optional: true, title: 'Program Type',
+    text: 'Pick the kind of activity. It decides:\n• the approval matrix and the CTS limit (8% for PROMO types)\n• the product columns (FREE GOODS and Trade Case/Trade Deal ask Min Qty and Free goods)\n• Account Support and Convention have no product list.' },
+  { target: 'tasaf-objective', optional: true, title: 'Objective, Target Market, Channel',
+    text: 'Why the activity is done, who it targets and through which channel. Pick "Others" to type your own.' },
+  { target: 'tasaf-productCategory', optional: true, title: 'Product Category and Segment',
+    text: 'The categories promoted. Leave Segment empty for the whole category. The SKUs you can list below come from here.' },
+  { target: 'tasaf-background', optional: true, title: 'Background, Concessions, Mechanics',
+    text: 'Explain the situation, what the customer gets, and how the activity runs. All three are required to submit.' },
+  { target: 'tasaf-products', optional: true, title: 'Participating Products',
+    text: 'Click "Add SKU" and pick the ProdNo — the SKU description fills in by itself. LSP / Case comes from the picked stores\' prices; Promoted Value, Pre-Promo and Incremental Sales are computed from these rows.' },
+  { target: 'tasaf-costs', optional: true, title: 'Cost Details',
+    text: 'The cost lines of the activity (descriptions follow the program type). Their total is the Total Cost being approved.' },
+  { target: 'tasaf-computation', optional: true, title: 'Computation',
+    text: 'Promoted Value, Pre-Promo and Incremental Sales, and the CTS (cost to sales). When CTS is over the program type\'s limit, type a CTS Justification to be able to submit.' },
+  { target: 'tasaf-payment', optional: true, title: 'Mode of Payment',
+    text: 'Pick ONE payment type; it carries the whole Total Cost.\n• Invoice Deduction → enter the Disc % per SKU; BMS gives the discount on the invoice.\n• Free Goods → a free-goods deal in BMS for the listed SKUs.\n• Check or Off-Invoice → a deal code only (paid outside the invoice).' },
+  { target: 'tasaf-worksheets', optional: true, title: 'Attached Worksheets',
+    text: 'For Listing Fees or Near Ex Moveout, attach the worksheet (TASAF › Worksheets) before the first submit.' },
+  { target: 'toolbar-save', optional: true, title: 'Save',
+    text: 'Save keeps it as a Draft you can still change. The Document No. (e.g. 2026-NKA-ER-05) is assigned on the first save that has a Sales Group.' },
+  { target: 'toolbar-submit', optional: true, title: 'Submit for approval',
+    text: 'When everything is filled in, Submit. The approvers sign in order (GKAM, NSM, TMM, NSD, COO, depending on the amount) and get an email to review. If one returns it, it comes back to you to fix and submit again.' },
+  { target: 'tasaf-guide', title: 'Need it again?',
+    text: 'Click Guide any time to replay this walkthrough. You\'re ready to file your first TASAF.' },
+];

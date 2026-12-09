@@ -1465,3 +1465,10 @@ app-pdc-page.pdcm-fill { display: flex; flex-direction: column; height: 100%; mi
 .cs-guide-st b { font-size: 12.5px; font-weight: 600; color: #1C1B1A; line-height: 1.4; }
 .cs-guide-nx ol { margin: 0; padding-left: 18px; font-size: 12px; color: #1C1B1A; line-height: 1.5; }
 .ra-main > .ra-msg { margin: 6px 14px 0; }
+
+/* First-time guide replay button (GuideService; Collections, TASAF) */
+.guide-btn { margin-left: .6rem; border: 1px solid #e5c7c7; background: #fdf5f5; color: #800000; border-radius: 999px;
+  font-size: 11px; padding: 1px 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
+.guide-btn:hover { background: #f8e6e6; }
+.guide-btn .pi { font-size: 11px; }
+.doc-title + .guide-btn { margin: .35rem 0 0; }
