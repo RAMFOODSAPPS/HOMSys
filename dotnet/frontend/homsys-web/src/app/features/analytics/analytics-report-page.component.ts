@@ -31,17 +31,17 @@ const ROUTE = '/analytics/report';
     <p-toast position="top-right" />
     @if (meta(); as m) {
       <div class="an-report" [class.an-collapsed]="collapsed()">
-        <aside class="an-report-side">
+        <aside class="an-report-side" data-guide="anl-designer">
           <div class="an-side-head">
             <span class="an-side-title">{{ item()?.name ?? 'New report' }}</span>
-            <button type="button" class="an-icon-btn" (click)="collapsed.set(!collapsed())" [attr.aria-label]="collapsed() ? 'Show designer' : 'Hide designer'">
+            <button type="button" class="an-icon-btn" data-guide="anl-designer-toggle" (click)="collapsed.set(!collapsed())" [attr.aria-label]="collapsed() ? 'Show designer' : 'Hide designer'">
               <i class="pi" [class.pi-angle-double-left]="!collapsed()" [class.pi-angle-double-right]="collapsed()"></i>
             </button>
           </div>
           @if (!collapsed()) { <app-report-designer [meta]="m" [(spec)]="spec" /> }
         </aside>
         <section class="an-report-main">
-          <div class="an-report-actions">
+          <div class="an-report-actions" data-guide="anl-report-actions">
             @if (item() && !item()!.canEdit) { <span class="an-badge"><i class="pi pi-eye"></i> View only — use Save As for your own copy</span> }
             @if (item()?.isSystem) { <span class="an-badge"><i class="pi pi-verified"></i> System template</span> }
             <span class="an-spacer"></span>
@@ -50,10 +50,10 @@ const ROUTE = '/analytics/report';
             <p-button label="Add to dashboard" icon="pi pi-th-large" size="small" [text]="true" (onClick)="openAddToDashboard()" [disabled]="!canRun()" />
           </div>
           @if (canRun()) {
-            <app-analytics-widget #preview [spec]="spec()" [title]="item()?.name ?? ''" [height]="0"
+            <app-analytics-widget data-guide="anl-preview" #preview [spec]="spec()" [title]="item()?.name ?? ''" [height]="0"
                                   [autoRun]="!heavy()" (openAsReport)="spec.set($event)" />
           } @else {
-            <div class="an-empty an-start">
+            <div class="an-empty an-start" data-guide="anl-preview">
               <i class="pi pi-chart-bar"></i>
               <div>Pick a dataset, then add a value (measure) and optionally some rows.</div>
             </div>

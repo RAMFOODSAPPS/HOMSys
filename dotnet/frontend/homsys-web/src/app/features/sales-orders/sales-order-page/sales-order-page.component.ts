@@ -73,7 +73,7 @@ import {
 
         <!-- ── offshore: For Branch (HON / LKA-HO Offshore Encoder) ────────── -->
         @if (showForBranch()) {
-          <div class="field-row" style="grid-template-columns: 1fr;">
+          <div class="field-row" style="grid-template-columns: 1fr;" data-guide="sal-so-forbranch">
             <div class="field">
               <label>For Branch @if (canEncodeOffshore && soId() === null) { <span class="required-star">*</span> }</label>
               <p-select formControlName="forBranch" [options]="offshoreBranches()" optionLabel="label" optionValue="value"
@@ -88,7 +88,7 @@ import {
         }
 
         <!-- ── encode customer ─────────────────────────────────────────── -->
-        <div class="field-row" style="grid-template-columns: 85px 1fr 48px;">
+        <div class="field-row" style="grid-template-columns: 85px 1fr 48px;" data-guide="sal-so-customer">
           <div class="field" style="max-width: 85px">
             <label>Customer Key <span class="required-star">*</span></label>
             <p-autoComplete formControlName="custKey" styleClass="w-full" [inputStyle]="{ width: '100%' }"
@@ -142,7 +142,7 @@ import {
         <p-divider />
 
         <!-- ── encode PO# ──────────────────────────────────────────────── -->
-        <div class="field-row" style="grid-template-columns: 1fr 1fr 1fr 1fr;">
+        <div class="field-row" style="grid-template-columns: 1fr 1fr 1fr 1fr;" data-guide="sal-so-po">
           <div class="field">
             <label>SO Date</label>
             <input pInputText class="w-full" [disabled]="true"
@@ -168,7 +168,7 @@ import {
           </div>
         </div>
 
-        <div class="field-row" style="grid-template-columns: 1fr;">
+        <div class="field-row" style="grid-template-columns: 1fr;" data-guide="sal-so-remarks">
           <div class="field">
             <label>Remarks</label>
             <input pInputText formControlName="invRem" class="w-full" maxlength="100" />
@@ -179,7 +179,7 @@ import {
 
         <!-- ── Payment ──────────────────────────────────────────────────── -->
         <label class="section-label">Payment</label>
-        <div class="field-row">
+        <div class="field-row" data-guide="sal-so-payment">
           <div class="field" style="max-width: 260px">
             <label>Document Classification</label>
             <p-select formControlName="docClass" [options]="docClasses()" optionLabel="description"
@@ -211,7 +211,7 @@ import {
 
         @if (deliveryStatus(); as ds) {
           <p-divider />
-          <label class="section-label">Delivery Status</label>
+          <label class="section-label" data-guide="sal-so-delivery">Delivery Status</label>
           <div class="field-row" style="grid-template-columns: 1fr 1fr;">
             <div class="field">
               <label>Status</label>
@@ -304,12 +304,12 @@ import {
 
       </div>
 
-      <div class="right-panel">
+      <div class="right-panel" data-guide="sal-so-products">
         <!-- ── encode prodno ───────────────────────────────────────────── -->
         <label class="section-label">Products</label>
         <div class="products-h-scroll">
         <div class="products-scroll">
-        <table class="so-grid">
+        <table class="so-grid" data-guide="sal-so-grid">
           <thead>
             <tr>
               <th style="width: 70px">Prodno</th>
@@ -397,10 +397,10 @@ import {
         </div>
 
         @if (!viewOnly() && productsEnabled()) {
-          <p-button label="Add Line" icon="pi pi-plus" [text]="true" styleClass="add-line-btn" (onClick)="addLine()" />
+          <p-button data-guide="sal-so-addline" label="Add Line" icon="pi pi-plus" [text]="true" styleClass="add-line-btn" (onClick)="addLine()" />
         }
 
-        <div class="order-summary">
+        <div class="order-summary" data-guide="sal-so-totals">
           <div class="summary-line">
             <span class="summary-cell summary-title" style="flex: 1">Totals:</span>
             <span class="summary-cell" style="width: 72px"></span>
@@ -432,7 +432,7 @@ import {
       </div>
 
         @if (rfcs().length) {
-      <div class="rfc-panel">
+      <div class="rfc-panel" data-guide="sal-so-rfc">
           <label class="section-label">RFC Returns</label>
           @for (r of rfcs(); track r.rfcNo; let first = $first) {
             @if (!first) { <p-divider /> }

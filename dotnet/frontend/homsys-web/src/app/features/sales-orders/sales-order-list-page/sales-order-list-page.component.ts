@@ -106,7 +106,7 @@ const PO_BY_NAME_EXPECTED_HEADERS = [
         (mapped)="onIdentifiersMapped($event)" />
 
       @if (staleBridges().length) {
-        <p-message severity="warn" styleClass="w-full mb-3">
+        <p-message severity="warn" styleClass="w-full mb-3" data-guide="sal-sol-stale">
           <span>
             BMS sync delayed —
             @for (b of staleBridges(); track b.branch) {
@@ -124,14 +124,14 @@ const PO_BY_NAME_EXPECTED_HEADERS = [
         </p-message>
       }
 
-      <div class="table-wrapper">
+      <div class="table-wrapper" data-guide="sal-sol-table">
       <p-table [value]="filtered()" [loading]="loading()" [paginator]="true" [rows]="25"
                [rowsPerPageOptions]="[25, 50, 100]" styleClass="p-datatable-sm"
                [scrollable]="true" scrollHeight="flex">
         <ng-template pTemplate="header">
           <tr>
             <th pSortableColumn="soId">SOID <p-sortIcon field="soId" /></th>
-            <th pSortableColumn="soNo">BMS SO# <p-sortIcon field="soNo" /></th>
+            <th pSortableColumn="soNo" data-guide="sal-sol-sono">BMS SO# <p-sortIcon field="soNo" /></th>
             <th pSortableColumn="orderDate">Order Date <p-sortIcon field="orderDate" /></th>
             <th pSortableColumn="custKey">CustKey <p-sortIcon field="custKey" /></th>
             <th pSortableColumn="cusName">Customer <p-sortIcon field="cusName" /></th>
@@ -139,16 +139,16 @@ const PO_BY_NAME_EXPECTED_HEADERS = [
             @if (hasOffshore()) {
               <th pSortableColumn="forBranch">For Branch <p-sortIcon field="forBranch" /></th>
             }
-            <th pSortableColumn="workflowStatus">Status <p-sortIcon field="workflowStatus" /></th>
+            <th pSortableColumn="workflowStatus" data-guide="sal-sol-status">Status <p-sortIcon field="workflowStatus" /></th>
             <th pSortableColumn="deliveryStatus">Delivery <p-sortIcon field="deliveryStatus" /></th>
-            <th style="text-align: center">OOS</th>
+            <th style="text-align: center" data-guide="sal-sol-oos">OOS</th>
             <th pSortableColumn="invNo">Invoice <p-sortIcon field="invNo" /></th>
             <th pSortableColumn="invDate">Invoice Date <p-sortIcon field="invDate" /></th>
-            <th pSortableColumn="estAmt">Total Amt <p-sortIcon field="estAmt" /></th>
-            <th pSortableColumn="rfcCount" style="text-align: center">RFC <p-sortIcon field="rfcCount" /></th>
+            <th pSortableColumn="estAmt" data-guide="sal-sol-amount">Total Amt <p-sortIcon field="estAmt" /></th>
+            <th pSortableColumn="rfcCount" style="text-align: center" data-guide="sal-sol-rfc">RFC <p-sortIcon field="rfcCount" /></th>
             <th pSortableColumn="rfcAmt">RFC Amt <p-sortIcon field="rfcAmt" /></th>
             <th pSortableColumn="createdBy">Encoded By <p-sortIcon field="createdBy" /></th>
-            <th style="width: 90px"></th>
+            <th style="width: 90px" data-guide="sal-sol-actions"></th>
           </tr>
         </ng-template>
         <ng-template pTemplate="body" let-o>

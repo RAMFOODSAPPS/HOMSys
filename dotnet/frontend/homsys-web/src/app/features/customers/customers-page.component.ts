@@ -118,15 +118,15 @@ const EXPORT_COLS: ExportColumn[] = [
       </div>
     </app-find-panel>
 
-    <div class="filters">
-      <p-select [options]="branchOptions()" optionLabel="label" optionValue="value" [ngModel]="branch()"
+    <div class="filters" data-guide="sal-cus-filters">
+      <p-select data-guide="sal-cus-branch" [options]="branchOptions()" optionLabel="label" optionValue="value" [ngModel]="branch()"
         (ngModelChange)="branch.set($event); reload()" placeholder="All branches" [showClear]="true" styleClass="branch-sel" />
-      <p-selectButton [options]="statusViews" [ngModel]="status()" (ngModelChange)="status.set($event); reload()"
+      <p-selectButton data-guide="sal-cus-status" [options]="statusViews" [ngModel]="status()" (ngModelChange)="status.set($event); reload()"
         optionLabel="label" optionValue="value" [allowEmpty]="false" />
       <span class="count">{{ total() | number }} customers</span>
     </div>
 
-    <p-table [value]="rows()" [lazy]="true" (onLazyLoad)="onLazy($event)" [loading]="loading()"
+    <p-table data-guide="sal-cus-table" [value]="rows()" [lazy]="true" (onLazyLoad)="onLazy($event)" [loading]="loading()"
       [paginator]="true" [rows]="pageSize" [first]="first()" [totalRecords]="total()" [rowsPerPageOptions]="[25, 50, 100]"
       sortField="custKey" [sortOrder]="1" dataKey="id" styleClass="p-datatable-sm">
       <ng-template pTemplate="header">

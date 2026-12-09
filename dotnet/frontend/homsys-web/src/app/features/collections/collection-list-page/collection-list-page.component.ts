@@ -77,7 +77,7 @@ interface Action { label: string; kind: 'primary' | 'secondary' | 'danger'; run:
     @if (canManage) { <app-document-kinds-dialog [(visible)]="kindsVisible" /> }
     <div class="pdcm cll">
       <section #sec class="pdcm-panel cll-fit" [style.height.px]="view() === 'split' ? secH() : null">
-        <div class="pdcm-tabs">
+        <div class="pdcm-tabs" data-guide="cl-list-tabs">
           @for (t of tabs(); track t.key) {
             <button type="button" [class.on]="tab() === t.key" (click)="tab.set(t.key); resetPage()">
               <i [style.background]="t.color"></i>{{ t.label }}
@@ -86,7 +86,7 @@ interface Action { label: string; kind: 'primary' | 'secondary' | 'danger'; run:
           }
         </div>
 
-        <div class="pdcm-filters">
+        <div class="pdcm-filters" data-guide="cl-list-filters">
           <input pInputText class="pdcm-search" [ngModel]="q()" (ngModelChange)="q.set($event); resetPage()" placeholder="Search receipt, customer, deposit ref." />
           <p-select [options]="branchOpts()" [ngModel]="branch()" (ngModelChange)="branch.set($event); resetPage()" [showClear]="true" placeholder="All my branches" appendTo="body" />
           <p-select [options]="modeOpts()" [ngModel]="modeF()" (ngModelChange)="modeF.set($event); resetPage()" optionLabel="label" optionValue="value" [showClear]="true" placeholder="All modes" appendTo="body" />
@@ -96,9 +96,9 @@ interface Action { label: string; kind: 'primary' | 'secondary' | 'danger'; run:
             –
             <p-datepicker [ngModel]="to()" (ngModelChange)="to.set($event); resetPage()" dateFormat="mm/dd/yy" [showButtonBar]="true" appendTo="body" styleClass="cll-date" placeholder="To" />
           </span>
-          <label class="pdcm-switch"><p-toggleswitch [ngModel]="attnOnly()" (ngModelChange)="attnOnly.set($event); resetPage()" /> Needs attention</label>
+          <label class="pdcm-switch" data-guide="cl-list-attention"><p-toggleswitch [ngModel]="attnOnly()" (ngModelChange)="attnOnly.set($event); resetPage()" /> Needs attention</label>
           @if (hasFilters()) { <button type="button" class="cll-clear" (click)="clearFilters()">Clear filters</button> }
-          <div class="cll-filter-acts">
+          <div class="cll-filter-acts" data-guide="cl-list-actions">
             @if (canEncode) { <button type="button" class="pdcm-btn primary" (click)="newCollection()">+ New collection</button> }
             <button type="button" class="pdcm-btn" (click)="exportSvc.exportExcel('Collections', cols, exportRows())">Export</button>
             @if (canManage) { <button type="button" class="pdcm-btn" (click)="kindsVisible = true" title="Supporting document types">Document types</button> }
@@ -106,7 +106,7 @@ interface Action { label: string; kind: 'primary' | 'secondary' | 'danger'; run:
         </div>
 
         <div class="cll-body" [class.split]="view() === 'split'">
-          <div class="cll-list">
+          <div class="cll-list" data-guide="cl-list-table">
             @if (view() === 'table') {
               <div class="pdcm-scroll">
                 <table class="pdcm-table cll-table">
@@ -209,7 +209,7 @@ interface Action { label: string; kind: 'primary' | 'secondary' | 'danger'; run:
             <span class="cll-sep">·</span>
             <span class="cll-pv-cust" [title]="r.custKey + ' ' + r.custName"><span class="pdcm-mono">{{ r.custKey }}</span>{{ r.custName }}</span>
           </div>
-          <div class="cll-pv-acts">
+          <div class="cll-pv-acts" data-guide="cl-list-preview-actions">
             @if (confirm(); as k) {
               <input pInputText [(ngModel)]="reason" maxlength="500" [placeholder]="k === 'void' ? 'Reason for voiding' : 'What needs correcting'" class="cll-reason" />
               <button type="button" class="pdcm-btn sm" (click)="confirm.set(null)">Cancel</button>
@@ -246,7 +246,7 @@ interface Action { label: string; kind: 'primary' | 'secondary' | 'danger'; run:
             }
 
             <div class="cs-prog-row">
-            <div class="cll-card-box">
+            <div class="cll-card-box" data-guide="cl-list-progress">
               <div class="cll-box-head"><b>Progress</b><small>{{ progressText(d) }}</small></div>
               <div class="cll-steps-wrap">
                 <div class="cll-steps">
@@ -273,7 +273,7 @@ interface Action { label: string; kind: 'primary' | 'secondary' | 'danger'; run:
               </div>
             }
             </div>
-            <div class="cll-card-box cs-hdocs-card">
+            <div class="cll-card-box cs-hdocs-card" data-guide="cl-list-homs">
               <div class="cll-box-head"><b>HOMS (FoxPro) documents</b><small>{{ d.homsPostings.length }}</small></div>
               @if (hdocs(d); as hd) {
                 @if (hd.length) {

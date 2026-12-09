@@ -21,6 +21,7 @@ import { CollectionService } from '../../../core/services/collection.service';
 import { RemittanceService } from '../../../core/services/remittance.service';
 import { BankStatementService } from '../../../core/services/bank-statement.service';
 import { ExportService } from '../../../core/services/export.service';
+import { GuideService } from '../../../core/services/guide.service';
 import {
   ADJUST_REMARKS, ADJUST_STATUS_LABELS, adjustRemarkLabel, BankAccountOptionDto, CollectionSiteDto, DEDUCTION_TYPES, FLAG_LABELS,
   HomsPostingDto, RemittanceAdjustmentDto, RemittanceCrDto, RemittanceDto, RemittanceFlag, RemittanceLineDto, RemittanceListItemDto,
@@ -73,7 +74,7 @@ const ADJ_COLS_W = [34, 200];
   template: `
     <p-toast position="top-right" />
     <div class="ra">
-        <aside class="ra-list">
+        <aside class="ra-list" data-guide="ra-list">
           <div class="ra-list-top">
             <div class="ra-list-h">
               <span><b>Remittance Advices</b> <small>{{ visibleList().length }}</small></span>
@@ -108,7 +109,7 @@ const ADJ_COLS_W = [34, 200];
         </aside>
 
       <main class="ra-detail">
-        <div class="ra-head">
+        <div class="ra-head" data-guide="ra-head">
           @if (ra(); as r) {
             <b class="ra-title">RA #{{ r.id }} · {{ r.chainName || '—' }}</b>
             <span [class]="'ra-st st-' + r.verificationStatus">{{ statusLabel(r.verificationStatus) }}</span>
@@ -153,7 +154,7 @@ const ADJ_COLS_W = [34, 200];
           @if (fetching()) { <div class="ra-msg">Getting {{ fetchCount() }} invoice(s) and their RFCs from HO — the lines re-check by themselves every few seconds.</div> }
         }
 
-        <section class="ra-box">
+        <section class="ra-box" data-guide="ra-payment">
           <div class="ra-pay-h" [class.static]="!ra()" (click)="ra() && paymentOpen.set(!paymentOpen())">
             <b class="ra-pay-t">@if (ra()) { <span class="ra-chev">{{ paymentOpen() ? '▾' : '▸' }}</span> }Payment</b>
             @if (ra(); as r) {
@@ -202,13 +203,13 @@ const ADJ_COLS_W = [34, 200];
           }
         </section>
 
-        <section class="ra-main">
+        <section class="ra-main" data-guide="ra-crs">
           @if (ra(); as r) {
             <div class="ra-main-h">
               <b>Collection receipts</b>
               <div class="ra-cards">
                 @if (r.canEdit) {
-                  <button type="button" class="ra-card ra-card-add" [class.on]="addOpen()" (click)="addOpen.set(!addOpen())"
+                  <button type="button" class="ra-card ra-card-add" data-guide="ra-add" [class.on]="addOpen()" (click)="addOpen.set(!addOpen())"
                     pTooltip="Add CR — upload an RA Excel (one per RA Excel)" tooltipPosition="bottom" aria-label="Add CR">+</button>
                 }
                 @for (c of r.crs; track c.id) {
@@ -222,7 +223,7 @@ const ADJ_COLS_W = [34, 200];
               </div>
               <span class="ra-grow"></span>
               @if (selCr(); as c) {
-                <div class="ra-metrics">
+                <div class="ra-metrics" data-guide="ra-metrics">
                   <span><small>CR amount</small><span class="mono">{{ c.amount | number:'1.2-2' }}</span></span>
                   <span><small>Applied</small><span class="mono">{{ c.applied | number:'1.2-2' }}</span></span>
                   <span pTooltip="Only the net is applied on the OR (like HOMS's Auto CR); the RA's deductions stay open on the invoices in HOMS A/R and are recorded in ordeduc2 / ordeduct with the OR" tooltipPosition="bottom">
@@ -299,7 +300,7 @@ const ADJ_COLS_W = [34, 200];
                   Its HOMS document comes with the adjustment documents (to follow).</div>
               }
 
-              <div class="ra-filter">
+              <div class="ra-filter" data-guide="ra-filter">
                 <div class="ra-seg">
                   @for (f of lineFilters(c); track f.v) {
                     <button type="button" [class.on]="lineFilter() === f.v" (click)="setFilter(f.v)">{{ f.label }}<span class="mono">{{ f.n }}</span></button>
@@ -314,7 +315,7 @@ const ADJ_COLS_W = [34, 200];
                 <input class="ra-in w260" [ngModel]="query()" (ngModelChange)="query.set($event)" placeholder="Search invoice, customer, branch" />
               </div>
 
-              <div class="ra-tbl-wrap">
+              <div class="ra-tbl-wrap" data-guide="ra-lines">
                 <table class="ra-tbl" [style.width.px]="tableW()">
                   <colgroup>@for (w of adjColsW; track $index) { <col [style.width.px]="w" /> }@for (w of colW(); track $index) { <col [style.width.px]="w" /> }</colgroup>
                   <thead (mouseleave)="hoverCol.set(null)"><tr>
@@ -485,6 +486,7 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
   protected readonly statusLabel = statusLabel;
   protected readonly modes = [{ label: 'Cheque', value: 'Check' }, { label: 'Bank transfer / direct deposit', value: 'BankTransfer' }];
   protected readonly canEncode = this.auth.isAdmin() || this.auth.hasPermission('collections-ra-encode');
+  private tour = inject(GuideService);
 
   ra = signal<RemittanceDto | null>(null);
   list = signal<RemittanceListItemDto[]>([]);
@@ -619,6 +621,7 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
   /** ↑ / ↓ move between the RAs of the list (not while typing). */
   @HostListener('window:keydown', ['$event'])
   onKey(e: KeyboardEvent) {
+    if (this.tour.active()) return; // the guide owns the keys while it runs
     if (e.key === 'Escape' && this.historyOpen()) { this.historyOpen.set(false); return; }
     const tag = (e.target as HTMLElement)?.tagName;
     if (/INPUT|TEXTAREA|SELECT/.test(tag) || (e.target as HTMLElement)?.isContentEditable || e.ctrlKey || e.altKey || e.metaKey) return;

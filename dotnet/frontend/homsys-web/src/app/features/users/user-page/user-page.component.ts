@@ -57,7 +57,7 @@ import { SiteDto } from '../../../core/models/site.model';
       }
 
       <form [formGroup]="form" (ngSubmit)="onSubmit()" autocomplete="off">
-        <div class="field">
+        <div class="field" data-guide="adm-user-username">
           <label>Username @if (!selectedUser()) { * }</label>
           @if (selectedUser()) {
             <input pInputText [value]="selectedUser()!.username" class="w-full" [disabled]="true" />
@@ -67,7 +67,7 @@ import { SiteDto } from '../../../core/models/site.model';
           }
         </div>
 
-        <div class="field-row">
+        <div class="field-row" data-guide="adm-user-name">
           <div class="field">
             <label>First Name *</label>
             <input pInputText formControlName="firstName" class="w-full" />
@@ -78,12 +78,12 @@ import { SiteDto } from '../../../core/models/site.model';
           </div>
         </div>
 
-        <div class="field">
+        <div class="field" data-guide="adm-user-email">
           <label>Email *</label>
           <input pInputText formControlName="email" type="email" class="w-full" />
         </div>
 
-        <div class="field">
+        <div class="field" data-guide="adm-user-company">
           <label>Company</label>
           <p-select formControlName="companyId" [options]="companies()"
             optionLabel="name" optionValue="id" [showClear]="true"
@@ -91,7 +91,7 @@ import { SiteDto } from '../../../core/models/site.model';
             (onChange)="onCompanyChange()" />
         </div>
 
-        <div class="field-row">
+        <div class="field-row" data-guide="adm-user-dept-site">
           <div class="field">
             <label>Department</label>
             <p-select formControlName="departmentId" [options]="filteredDepartments()"
@@ -106,20 +106,20 @@ import { SiteDto } from '../../../core/models/site.model';
           </div>
         </div>
 
-        <div class="field">
+        <div class="field" data-guide="adm-user-branch">
           <label>Branch Code</label>
           <input pInputText formControlName="branchCode" class="w-full"
             placeholder="e.g. luc — blank means HO / unscoped, sees all branches" />
         </div>
 
-        <div class="field">
+        <div class="field" data-guide="adm-user-roles">
           <label>Roles *</label>
           <p-multiselect formControlName="roleIds" [options]="roles()"
             optionLabel="name" optionValue="id"
             placeholder="Select roles" styleClass="w-full" />
         </div>
 
-        <div class="field">
+        <div class="field" data-guide="adm-user-servicing">
           <label>Servicing branches <span class="user-sub">(branches this user covers — a TPAR encoder picks only these)</span></label>
           <p-multiselect formControlName="servicingSiteIds" [options]="sites()"
             optionLabel="name" optionValue="id" [filter]="true" display="chip"
@@ -127,35 +127,35 @@ import { SiteDto } from '../../../core/models/site.model';
         </div>
 
         @if (selectedUser()) {
-          <div class="field">
+          <div class="field" data-guide="adm-user-collection">
             <label>Collection branches <span class="user-sub">(Invoice Custodian — branches they may encode collections for)</span></label>
             <p-multiselect formControlName="collectionSiteIds" [options]="sites()"
               optionLabel="name" optionValue="id" [filter]="true"
               placeholder="None" styleClass="w-full" />
           </div>
 
-          <div class="field">
+          <div class="field" data-guide="adm-user-password">
             <label>New Password (leave blank to keep current)</label>
             <p-password formControlName="password" [feedback]="true"
               [toggleMask]="true" styleClass="w-full" inputStyleClass="w-full"
               autocomplete="new-password" />
           </div>
 
-          <div class="field-inline">
+          <div class="field-inline" data-guide="adm-user-active">
             <label>Active</label>
             <p-toggleswitch formControlName="isActive" />
           </div>
         } @else {
-          <p-message severity="info" styleClass="w-full mb-3">
+          <p-message severity="info" styleClass="w-full mb-3" data-guide="adm-user-autopass">
             <span>A password will be generated automatically. The user must change it on first login.</span>
           </p-message>
         }
 
         <p-divider />
 
-        <div class="form-actions">
+        <div class="form-actions" data-guide="adm-user-actions">
           @if (selectedUser()) {
-            <p-button label="Reset Password" icon="pi pi-key" [text]="true" severity="warn"
+            <p-button label="Reset Password" icon="pi pi-key" [text]="true" severity="warn" data-guide="adm-user-reset"
               (onClick)="confirmResetPassword()" />
             <p-button label="Cancel" [text]="true" severity="secondary" (onClick)="clearSelection()" />
           }

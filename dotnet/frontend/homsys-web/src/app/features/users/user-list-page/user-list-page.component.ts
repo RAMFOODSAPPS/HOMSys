@@ -59,7 +59,7 @@ const IMPORT_COLS: ImportColumn[] = [
       entityName="Users"
       (importRows)="handleImportRows($event)" />
 
-    <p-table
+    <p-table data-guide="adm-users-table"
       [value]="filteredUsers()"
       [loading]="loading()"
       [paginator]="true"
@@ -89,7 +89,7 @@ const IMPORT_COLS: ImportColumn[] = [
           <th pSortableColumn="updatedAt">Updated At <p-sortIcon field="updatedAt" /></th>
           <th pSortableColumn="updatedBy">Updated By <p-sortIcon field="updatedBy" /></th>
           <th pSortableColumn="lastLoginAt">Last Login <p-sortIcon field="lastLoginAt" /></th>
-          <th style="width:60px">Actions</th>
+          <th style="width:60px" data-guide="adm-users-reset">Actions</th>
         </tr>
       </ng-template>
 

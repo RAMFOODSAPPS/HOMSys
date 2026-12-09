@@ -34,7 +34,7 @@ const BUCKETS: { value: Bucket; label: string }[] = [
     CdkDropList, CdkDrag, CdkDragHandle, FilterEditorComponent],
   template: `
     <div class="an-designer">
-      <div class="an-section">
+      <div class="an-section" data-guide="anl-dataset">
         <label class="an-section-label">Dataset</label>
         <p-select [options]="meta().datasets" optionLabel="label" optionValue="key" [ngModel]="spec().dataset"
                   (ngModelChange)="setDataset($event)" placeholder="Choose data…" styleClass="w-full" size="small" appendTo="body" />
@@ -42,7 +42,7 @@ const BUCKETS: { value: Bucket; label: string }[] = [
       </div>
 
       @if (ds(); as d) {
-        <div class="an-section">
+        <div class="an-section" data-guide="anl-visuals">
           <label class="an-section-label">Visual</label>
           <div class="an-visuals">
             @for (v of visuals; track v.value) {
@@ -57,7 +57,7 @@ const BUCKETS: { value: Bucket; label: string }[] = [
         </div>
 
         <div class="an-panes">
-          <div class="an-fields">
+          <div class="an-fields" data-guide="anl-fields">
             <input class="p-inputtext p-inputtext-sm w-full" placeholder="Search fields…" [ngModel]="search()" (ngModelChange)="search.set($event)" />
             @for (g of groups(); track g.label) {
               @if (g.fields.length) {
@@ -76,7 +76,7 @@ const BUCKETS: { value: Bucket; label: string }[] = [
 
           <div class="an-wells">
             @if (spec().type !== 'kpi') {
-              <div class="an-well" pDroppable="an-field" (onDrop)="drop('dims')">
+              <div class="an-well" data-guide="anl-well-rows" pDroppable="an-field" (onDrop)="drop('dims')">
                 <div class="an-well-label">{{ wellLabels().dims }}</div>
                 <div class="an-chip-list" cdkDropList cdkDropListOrientation="mixed" (cdkDropListDropped)="reorder('dims', $event)">
                 @for (dim of spec().dimensions; track dim.field + (dim.bucket ?? ''); let i = $index) {
@@ -99,7 +99,7 @@ const BUCKETS: { value: Bucket; label: string }[] = [
               </div>
             }
 
-            <div class="an-well" pDroppable="an-field" (onDrop)="drop('measures')">
+            <div class="an-well" data-guide="anl-well-values" pDroppable="an-field" (onDrop)="drop('measures')">
               <div class="an-well-label">Values</div>
               <div class="an-chip-list an-chip-list-col" cdkDropList (cdkDropListDropped)="reorder('measures', $event)">
               @for (m of spec().measures; track $index; let i = $index) {
@@ -121,7 +121,7 @@ const BUCKETS: { value: Bucket; label: string }[] = [
               @if (mixedUnits()) { <div class="an-hint an-warn"><i class="pi pi-info-circle"></i> Values use different units — consider a second visual.</div> }
             </div>
 
-            <div class="an-well" pDroppable="an-field" (onDrop)="drop('filters')">
+            <div class="an-well" data-guide="anl-well-filters" pDroppable="an-field" (onDrop)="drop('filters')">
               <div class="an-well-label">Filters</div>
               @for (f of spec().filters; track $index; let i = $index) {
                 <app-filter-editor [dataset]="d" [filter]="f" (filterChange)="setFilter(i, $event)" (remove)="removeFilter(i)" />
@@ -130,7 +130,7 @@ const BUCKETS: { value: Bucket; label: string }[] = [
             </div>
 
             @if (spec().type !== 'kpi' && spec().dimensions.length) {
-              <div class="an-well">
+              <div class="an-well" data-guide="anl-well-options">
                 <div class="an-well-label">Options</div>
                 <div class="an-opt">
                   <span>Sort</span>
@@ -163,7 +163,7 @@ const BUCKETS: { value: Bucket; label: string }[] = [
               </div>
             }
             @if (spec().type === 'kpi') {
-              <div class="an-well">
+              <div class="an-well" data-guide="anl-well-options">
                 <div class="an-well-label">Options</div>
                 <div class="an-opt">
                   <p-checkbox [binary]="true" inputId="an-compare" [ngModel]="spec().compare === 'previousPeriod'"

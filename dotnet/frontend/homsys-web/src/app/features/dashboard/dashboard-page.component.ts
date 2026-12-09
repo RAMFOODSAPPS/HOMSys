@@ -92,17 +92,17 @@ const GROUPS: DashboardGroup[] = [
   imports: [RouterLink, AnalyticsDashboardComponent],
   template: `
     <div class="dashboard">
-      <div class="welcome">
+      <div class="welcome" data-guide="sal-home-welcome">
         <h1>Welcome, {{ auth.user()?.firstName }}</h1>
         <p>Pick up where you left off, or jump into a module below.</p>
       </div>
 
       @if (canAnalytics()) {
-        <app-analytics-dashboard [homeMode]="true" />
+        <app-analytics-dashboard [homeMode]="true" data-guide="sal-home-analytics" />
       }
 
       @for (group of visibleGroups(); track group.title) {
-        <div class="group">
+        <div class="group" [attr.data-guide]="$first ? 'sal-home-launcher' : null">
           <div class="group-title">{{ group.title }}</div>
           <div class="card-grid">
             @for (card of group.cards; track card.route) {

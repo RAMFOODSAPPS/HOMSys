@@ -47,7 +47,7 @@ import { SiteTypeDto } from '../../../core/models/site-type.model';
 
       <form [formGroup]="form" (ngSubmit)="onSubmit()" autocomplete="off">
 
-        <div class="field-row">
+        <div class="field-row" data-guide="adm-site-name">
           <div class="field">
             <label>Site Name @if (!selectedSite()) { <span class="required-star">*</span> }</label>
             @if (selectedSite()) {
@@ -69,7 +69,7 @@ import { SiteTypeDto } from '../../../core/models/site-type.model';
           </div>
         </div>
 
-        <div class="field-row">
+        <div class="field-row" data-guide="adm-site-company">
           <div class="field">
             <label>Company <span class="required-star">*</span></label>
             <p-select
@@ -105,7 +105,7 @@ import { SiteTypeDto } from '../../../core/models/site-type.model';
           </div>
         </div>
 
-        <div class="field-row">
+        <div class="field-row" data-guide="adm-site-contact">
           <div class="field">
             <label>Contact Person <span class="optional-label">(optional)</span></label>
             <input pInputText formControlName="contactPerson" class="w-full" placeholder="e.g. Juan dela Cruz" />
@@ -116,29 +116,29 @@ import { SiteTypeDto } from '../../../core/models/site-type.model';
           </div>
         </div>
 
-        <div class="field">
+        <div class="field" data-guide="adm-site-address">
           <label>Address <span class="optional-label">(optional)</span></label>
           <input pInputText formControlName="address" class="w-full" placeholder="e.g. 123 Main St, Cebu City" />
         </div>
 
-        <div class="field">
+        <div class="field" data-guide="adm-site-desc">
           <label>Description <span class="optional-label">(optional)</span></label>
           <textarea pTextarea formControlName="description" class="w-full" rows="2"
             autoResize="true" placeholder="Brief description of this site"></textarea>
         </div>
 
-        <div class="field">
+        <div class="field" data-guide="adm-site-cuwhsenos">
           <label>Cuwhsenos <span class="optional-label">(optional)</span></label>
           <input pInputText formControlName="cuwhsenos" class="w-full" placeholder="e.g. 21,26,45,86" />
         </div>
 
-        <div class="field-inline">
+        <div class="field-inline" data-guide="adm-site-offshore">
           <label>Accepts offshore orders</label>
           <p-toggleswitch formControlName="acceptsOffshoreOrders" />
         </div>
 
         @if (selectedSite()) {
-          <div class="field-inline">
+          <div class="field-inline" data-guide="adm-site-active">
             <label>Active</label>
             <p-toggleswitch formControlName="isActive" />
           </div>
@@ -146,7 +146,7 @@ import { SiteTypeDto } from '../../../core/models/site-type.model';
 
         <p-divider />
 
-        <div class="form-actions">
+        <div class="form-actions" data-guide="adm-site-actions">
           @if (selectedSite()) {
             <p-button label="Cancel" [text]="true" severity="secondary" (onClick)="clearSelection()" />
           }

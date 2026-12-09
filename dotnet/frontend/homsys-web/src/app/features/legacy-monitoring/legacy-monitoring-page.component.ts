@@ -25,30 +25,30 @@ import { SyncStatusDto } from '../../core/models/sync-status.model';
         </p-message>
       }
 
-      <div class="section">
+      <div class="section" data-guide="sal-leg-pricing">
         <div class="section-header">
           <h3>Pricing Masters <span class="source">(F:\ — zones, customer branches, price history)</span></h3>
           @if (status()?.pricingMasters?.canTriggerSync) {
-            <p-button label="Sync Now" icon="pi pi-refresh" size="small"
+            <p-button data-guide="sal-leg-sync" label="Sync Now" icon="pi pi-refresh" size="small"
                       [loading]="pricingSyncing()" (onClick)="syncPricing()" />
           }
         </div>
 
         @if (status(); as s) {
           @if (s.pricingMasters.lastRunUtc) {
-            <div class="status-row">
+            <div class="status-row" data-guide="sal-leg-status">
               <p-tag severity="success" value="Synced" />
               <span>Last run: {{ s.pricingMasters.lastRunUtc | date: 'MM/dd/yyyy hh:mm a' }}</span>
               <span>Addon branches: {{ s.pricingMasters.addonBranches.join(', ') }}</span>
               <span>Customer branches: {{ s.pricingMasters.customerBranches.join(', ') }}</span>
             </div>
           } @else {
-            <div class="status-row">
+            <div class="status-row" data-guide="sal-leg-status">
               <p-tag severity="warn" value="Never synced" />
             </div>
           }
 
-          <div class="table-scroll">
+          <div class="table-scroll" data-guide="sal-leg-tables">
             <p-table [value]="s.pricingMasters.tables" [paginator]="true" [rows]="10"
                      dataKey="table" styleClass="p-datatable-sm">
               <ng-template pTemplate="header">

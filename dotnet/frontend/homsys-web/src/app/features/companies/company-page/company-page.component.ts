@@ -43,7 +43,7 @@ import { CompanyDto } from '../../../core/models/company.model';
 
       <form [formGroup]="form" (ngSubmit)="onSubmit()" autocomplete="off">
 
-        <div class="field-row">
+        <div class="field-row" data-guide="adm-co-name">
           <div class="field">
             <label>Company Name @if (!selectedCompany()) { <span class="required-star">*</span> }</label>
             @if (selectedCompany()) {
@@ -62,7 +62,7 @@ import { CompanyDto } from '../../../core/models/company.model';
           </div>
         </div>
 
-        <div class="field-row">
+        <div class="field-row" data-guide="adm-co-contact">
           <div class="field">
             <label>Contact Person <span class="optional-label">(optional)</span></label>
             <input pInputText formControlName="contactPerson" class="w-full" />
@@ -76,12 +76,12 @@ import { CompanyDto } from '../../../core/models/company.model';
           </div>
         </div>
 
-        <div class="field">
+        <div class="field" data-guide="adm-co-phone">
           <label>Phone <span class="optional-label">(optional)</span></label>
           <input pInputText formControlName="phone" class="w-full" />
         </div>
 
-        <div class="field">
+        <div class="field" data-guide="adm-co-address">
           <label>Address <span class="optional-label">(optional)</span></label>
           <textarea pTextarea formControlName="address" class="w-full" rows="2"
             autoResize="true"></textarea>
@@ -89,7 +89,7 @@ import { CompanyDto } from '../../../core/models/company.model';
 
         @if (selectedCompany(); as c) {
           <!-- Logo: resized in the browser to a few KB, stored in Azure Blob Storage. Used on TASAF print / PDF. -->
-          <div class="field">
+          <div class="field" data-guide="adm-co-logo">
             <label>Logo <span class="optional-label">(PNG or JPG — shown on TASAF print / PDF)</span></label>
             <div class="logo-box">
               @if (c.hasLogo) {
@@ -110,7 +110,7 @@ import { CompanyDto } from '../../../core/models/company.model';
         }
 
         @if (selectedCompany()) {
-          <div class="field-inline">
+          <div class="field-inline" data-guide="adm-co-active">
             <label>Active</label>
             <p-toggleswitch formControlName="isActive" />
           </div>
@@ -118,7 +118,7 @@ import { CompanyDto } from '../../../core/models/company.model';
 
         <p-divider />
 
-        <div class="form-actions">
+        <div class="form-actions" data-guide="adm-co-actions">
           @if (selectedCompany()) {
             <p-button label="Cancel" [text]="true" severity="secondary" (onClick)="clearSelection()" />
           }

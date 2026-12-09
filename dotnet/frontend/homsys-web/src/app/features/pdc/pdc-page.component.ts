@@ -134,7 +134,7 @@ interface Row { p: PdcItemDto; st: StatusKey; meta: StatusMeta; action: Act | nu
         </div>
       }
 
-      <div class="pdcm-stagebar" role="tablist" aria-label="Stages">
+      <div class="pdcm-stagebar" data-guide="cl-pdc-stages" role="tablist" aria-label="Stages">
         @for (st of stageCards(); track st.key) {
           <button type="button" role="tab" [class.on]="stage() === st.key" [style.--c]="st.color" [title]="st.desc" (click)="pickStage(st.key)">
             <i></i>
@@ -148,7 +148,7 @@ interface Row { p: PdcItemDto; st: StatusKey; meta: StatusMeta; action: Act | nu
       </div>
 
       <section class="pdcm-panel cll-fit" [class.pdcm-panel-split]="view() === 'split'">
-        <div class="pdcm-tabs">
+        <div class="pdcm-tabs" data-guide="cl-pdc-status">
           @for (t of statusTabs(); track t.key) {
             <button type="button" [class.on]="status() === t.key" (click)="pickStatus(t.key)">
               <i [style.background]="t.color"></i>{{ t.label }}
@@ -156,12 +156,12 @@ interface Row { p: PdcItemDto; st: StatusKey; meta: StatusMeta; action: Act | nu
             </button>
           }
           <div class="cll-filter-acts pdcm-tab-acts">
-            <button type="button" class="pdcm-btn primary" (click)="jumpToday()">Go to today's deposits</button>
+            <button type="button" class="pdcm-btn primary" data-guide="cl-pdc-today" (click)="jumpToday()">Go to today's deposits</button>
             <button type="button" class="pdcm-btn" (click)="exportList()">Export</button>
           </div>
         </div>
 
-        <div class="pdcm-filters">
+        <div class="pdcm-filters" data-guide="cl-pdc-filters">
           <input pInputText class="pdcm-search" [ngModel]="q()" (ngModelChange)="q.set($event); resetPage()" placeholder="Search customer, receipt, check no." />
           <p-select [options]="customerOpts()" [ngModel]="customer()" (ngModelChange)="setCustomer($event)" optionLabel="label" optionValue="value"
             [filter]="true" [showClear]="true" placeholder="All customers" appendTo="body" styleClass="pdcm-sel-wide" />
@@ -169,9 +169,9 @@ interface Row { p: PdcItemDto; st: StatusKey; meta: StatusMeta; action: Act | nu
             placeholder="All branches" appendTo="body" />
           <p-select [options]="bankOpts()" [ngModel]="bank()" (ngModelChange)="bank.set($event); resetPage()" [showClear]="true"
             placeholder="All banks" appendTo="body" />
-          <label class="pdcm-switch"><p-toggleswitch [ngModel]="actionOnly()" (ngModelChange)="actionOnly.set($event); resetPage()" /> Needs action only</label>
+          <label class="pdcm-switch" data-guide="cl-pdc-action-only"><p-toggleswitch [ngModel]="actionOnly()" (ngModelChange)="actionOnly.set($event); resetPage()" /> Needs action only</label>
           @if (stage() === 'onhand') {
-            <span class="pdcm-win">Upcoming within
+            <span class="pdcm-win" data-guide="cl-pdc-window">Upcoming within
               <p-inputnumber [ngModel]="win()" (ngModelChange)="setWin($event)" [min]="1" [max]="90" [showButtons]="true"
                 buttonLayout="horizontal" incrementButtonIcon="pi pi-plus" decrementButtonIcon="pi pi-minus" inputStyleClass="pdcm-win-input" />
               days</span>
@@ -180,7 +180,7 @@ interface Row { p: PdcItemDto; st: StatusKey; meta: StatusMeta; action: Act | nu
         </div>
 
         <div class="cll-body" [class.split]="view() === 'split'">
-          <div class="cll-list">
+          <div class="cll-list" data-guide="cl-pdc-list">
             @if (view() === 'table') {
               <div class="pdcm-scroll">
                 <table class="pdcm-table">
@@ -276,7 +276,7 @@ interface Row { p: PdcItemDto; st: StatusKey; meta: StatusMeta; action: Act | nu
             <span class="cll-sep">·</span>
             <span class="cll-pv-cust" [title]="r.p.custKey + ' ' + r.p.custName"><span class="pdcm-mono">{{ r.p.custKey }}</span>{{ r.p.custName }}</span>
           </div>
-          <div class="cll-pv-acts">
+          <div class="cll-pv-acts" data-guide="cl-pdc-preview-actions">
             <button type="button" class="pdcm-btn sm" (click)="setCustomer(r.p.custKey)">Customer's PDCs</button>
             @if (r.action && !confirmLegal()) { <button type="button" class="pdcm-btn sm primary" (click)="r.action.run()">{{ r.action.label }}</button> }
           </div>

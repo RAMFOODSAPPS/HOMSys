@@ -39,7 +39,7 @@ import { RoleDto } from '../../../core/models/user.model';
       }
 
       <form [formGroup]="form" (ngSubmit)="onSubmit()">
-        <div class="field">
+        <div class="field" data-guide="adm-role-name">
           <label>Role Name @if (!selectedRole()) { * }</label>
           @if (selectedRole()) {
             <input pInputText [value]="selectedRole()!.name" class="w-full" [disabled]="true" />
@@ -49,7 +49,7 @@ import { RoleDto } from '../../../core/models/user.model';
           }
         </div>
 
-        <div class="field">
+        <div class="field" data-guide="adm-role-desc">
           <label>Description</label>
           <textarea pTextarea formControlName="description" class="w-full" rows="3"
             placeholder="Optional description of this role"></textarea>
@@ -57,7 +57,7 @@ import { RoleDto } from '../../../core/models/user.model';
 
         <p-divider />
 
-        <div class="form-actions">
+        <div class="form-actions" data-guide="adm-role-actions">
           @if (selectedRole()) {
             <p-button label="Cancel" [text]="true" severity="secondary" (onClick)="clearSelection()" />
           }

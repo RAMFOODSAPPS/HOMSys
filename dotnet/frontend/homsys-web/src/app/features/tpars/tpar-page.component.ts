@@ -54,7 +54,7 @@ const TAB = '/tpars';
         <!-- Field arrangement comes from the Form Designer layout (defaults in tpar-layout.ts). -->
         <div class="fl-grid">
         @for (it of shown(); track it.key) {
-          <div class="fl-cell" [style]="cellStyle(it)">
+          <div class="fl-cell" [style]="cellStyle(it)" [attr.data-guide]="'tsf-tpar-' + it.key">
           @switch (it.key) {
             @case ('tasaf') {
               <div class="field"><label>{{ cap(it) }} <span class="req">*</span></label>

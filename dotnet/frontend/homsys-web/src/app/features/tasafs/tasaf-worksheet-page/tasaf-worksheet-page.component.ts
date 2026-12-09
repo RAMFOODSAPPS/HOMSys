@@ -37,12 +37,12 @@ type Draft = SaveTasafWorksheet & Partial<TasafWorksheet> & { id: number };
             InputNumberModule, SelectModule],
   template: `
     @if (!ws()) {
-      <div class="ws-bar">
+      <div class="ws-bar" data-guide="tsf-ws-new">
         <p-button label="New Listing Fee" icon="pi pi-plus" size="small" (onClick)="startNew('ListingFee')" />
         <p-button label="New Near Ex Moveout" icon="pi pi-plus" size="small" severity="secondary" (onClick)="startNew('NearEx')" />
         <span class="muted">Fill out and attach to a TASAF — no separate approval; it's approved with the TASAF.</span>
       </div>
-      <p-table [value]="filteredList()" [loading]="loading()" [paginator]="true" [rows]="15" styleClass="p-datatable-sm" dataKey="id">
+      <p-table data-guide="tsf-ws-list" [value]="filteredList()" [loading]="loading()" [paginator]="true" [rows]="15" styleClass="p-datatable-sm" dataKey="id">
         <ng-template pTemplate="header">
           <tr>
             <th pSortableColumn="typeLabel">Type <p-sortIcon field="typeLabel" /></th>
@@ -84,9 +84,9 @@ type Draft = SaveTasafWorksheet & Partial<TasafWorksheet> & { id: number };
         }
       </div>
 
-      <div class="ws-head">
+      <div class="ws-head" data-guide="tsf-ws-title">
         <label>Title <input pInputText [(ngModel)]="w.title" [placeholder]="typeLabel(w.type)" maxlength="200" [disabled]="!editable()" /></label>
-        <div class="ws-attach">
+        <div class="ws-attach" data-guide="tsf-ws-attach">
           <span class="lbl">Attached to TASAF</span>
           @if (w.tasafId) {
             <span><a href="javascript:void(0)" (click)="openTasaf(w.tasafId)"><strong>{{ w.tasafRefNo || ('#' + w.tasafId) }}</strong></a> {{ w.tasafTitle }}
@@ -103,7 +103,7 @@ type Draft = SaveTasafWorksheet & Partial<TasafWorksheet> & { id: number };
       </div>
 
       <!-- Header: one Sales Group / Channel / Account / Category for the whole sheet; the rows are the products. -->
-      <div class="ws-hdr">
+      <div class="ws-hdr" data-guide="tsf-ws-header">
         <label><span>Sales Group <span class="req">*</span></span>
           <p-select [class.ws-miss]="miss(w.salesGroup)" [options]="pick('sales-groups', w.salesGroup)" [(ngModel)]="w.salesGroup" [showClear]="true" [filter]="true" placeholder="Select" appendTo="body" styleClass="ws-hsel" [disabled]="!editable()" /></label>
         @if (w.type === 'ListingFee') {
@@ -124,7 +124,7 @@ type Draft = SaveTasafWorksheet & Partial<TasafWorksheet> & { id: number };
         <p-button icon="pi pi-angle-double-right" [text]="true" size="small" (onClick)="wsScroll.scrollTo({ left: wsScroll.scrollWidth, behavior: 'smooth' })" />
         <span class="muted small">(or Shift + mouse wheel)</span>
       </div>
-      <div class="ws-scroll" #wsScroll>
+      <div class="ws-scroll" #wsScroll data-guide="tsf-ws-grid">
         @if (w.type === 'ListingFee') {
           <table class="ws-grid">
             <thead><tr>
@@ -189,7 +189,7 @@ type Draft = SaveTasafWorksheet & Partial<TasafWorksheet> & { id: number };
           </table>
         }
       </div>
-      @if (editable()) { <p-button label="Add Row" icon="pi pi-plus" size="small" [text]="true" (onClick)="addRow()" /> }
+      @if (editable()) { <p-button data-guide="tsf-ws-addrow" label="Add Row" icon="pi pi-plus" size="small" [text]="true" (onClick)="addRow()" /> }
       <p class="muted small">
         @if (w.type === 'ListingFee') { TOTAL = LF/SKU × # of Doors (package for all SKUs) or × # of SKUs (package for all doors); CTS = TOTAL ÷ Projected Annual Sales. }
         @else { Total in Pcs = Invty in Pieces · Total Value = Price per Pc × Invty in Pieces · Moveout Cost = Total Value × Discount / Rebate. }

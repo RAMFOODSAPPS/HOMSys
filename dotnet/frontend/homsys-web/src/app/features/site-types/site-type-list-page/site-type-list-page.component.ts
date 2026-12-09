@@ -31,7 +31,7 @@ const EXPORT_COLS: ExportColumn[] = [
   template: `
     <p-confirmDialog />
 
-    <p-table
+    <p-table data-guide="adm-sitetypes-table"
       [value]="filteredSiteTypes()"
       [loading]="loading()"
       [paginator]="true"

@@ -117,12 +117,12 @@ const EXPORT_COLS: ExportColumn[] = [
       </div>
     </app-find-panel>
 
-    <div class="views">
+    <div class="views" data-guide="tsf-list-views">
       <p-selectButton [options]="views()" [ngModel]="view()" (ngModelChange)="setView($event)"
         optionLabel="label" optionValue="value" [allowEmpty]="false" />
     </div>
 
-    <p-table [value]="filtered()" [loading]="loading()" [paginator]="true" [rows]="15"
+    <p-table data-guide="tsf-list-table" [value]="filtered()" [loading]="loading()" [paginator]="true" [rows]="15"
       [rowsPerPageOptions]="[15, 30, 50]" [(selection)]="selected" selectionMode="single" dataKey="id"
       (onRowSelect)="noSelection.set(false)" (onRowUnselect)="noSelection.set(true)" styleClass="p-datatable-sm"
       [scrollable]="true">

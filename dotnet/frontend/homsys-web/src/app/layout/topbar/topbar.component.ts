@@ -3,6 +3,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { LayoutService } from '../../core/services/layout.service';
 import { TabBarService } from '../../core/services/tab-bar.service';
 import { NotificationBellComponent } from './notification-bell.component';
+import { GuideService } from '../../core/services/guide.service';
 
 @Component({
   selector: 'app-topbar',
@@ -36,6 +37,10 @@ import { NotificationBellComponent } from './notification-bell.component';
 
       <!-- User info -->
       <div class="topbar-right">
+        @if (guide.pageGuide()) {
+          <button type="button" class="tb-guide" data-guide="topbar-guide" (click)="guide.startPage()" title="Step-by-step guide to this page" aria-label="Guide to this page">
+            <i class="pi pi-question-circle"></i><span>Guide</span></button>
+        }
         <app-notification-bell />
         <div class="user-avatar">{{ initials() }}</div>
         <div class="user-info">
@@ -47,6 +52,11 @@ import { NotificationBellComponent } from './notification-bell.component';
     </header>
   `,
   styles: [`
+    .tb-guide { display: inline-flex; align-items: center; gap: 5px; margin-right: 6px; padding: 3px 10px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.45); background: rgba(255,255,255,.1); color: #fff; font-size: 12px; cursor: pointer; }
+    .tb-guide:hover { background: rgba(255,255,255,.2); }
+    .tb-guide .pi { font-size: 13px; }
+    @media (max-width: 640px) { .tb-guide span { display: none; } }
     .topbar {
       height: 46px;
       background: #800000;
@@ -166,6 +176,7 @@ import { NotificationBellComponent } from './notification-bell.component';
   `]
 })
 export class TopbarComponent {
+  protected guide = inject(GuideService);
   protected auth   = inject(AuthService);
   protected layout = inject(LayoutService);
   private   tabBar = inject(TabBarService);

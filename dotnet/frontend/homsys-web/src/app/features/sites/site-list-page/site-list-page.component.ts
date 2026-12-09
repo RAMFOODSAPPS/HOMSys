@@ -56,7 +56,7 @@ const IMPORT_COLS: ImportColumn[] = [
       entityName="Sites"
       (importRows)="handleImportRows($event)" />
 
-    <p-table
+    <p-table data-guide="adm-sites-table"
       [value]="filteredSites()"
       [loading]="loading()"
       [paginator]="true"

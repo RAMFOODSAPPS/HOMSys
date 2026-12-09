@@ -47,7 +47,7 @@ const IMPORT_COLS: ImportColumn[] = [
       entityName="Departments"
       (importRows)="handleImportRows($event)" />
 
-    <p-table
+    <p-table data-guide="adm-departments-table"
       [value]="filteredDepartments()"
       [loading]="loading()"
       [paginator]="true"

@@ -51,13 +51,13 @@ type SortKey = 'date' | 'debit' | 'credit';
     <p-toast position="top-right" />
     <div class="rv fit">
       <main class="rv-main">
-        <section class="acct-sec">
+        <section class="acct-sec" data-guide="cl-bank-accounts">
           <div class="acct-head">
             <span class="sec-title">Accounts</span>
             <div class="acct-head-r">
               @if (companyName()) { <span class="muted">{{ companyName() }}</span> }
-              @if (canManage) { <button type="button" class="btn-sm" (click)="openAccounts()">Bank accounts</button> }
-              <button type="button" class="btn-sm" (click)="showBalances.set(!showBalances())">
+              @if (canManage) { <button type="button" class="btn-sm" data-guide="cl-bank-manage" (click)="openAccounts()">Bank accounts</button> }
+              <button type="button" class="btn-sm" data-guide="cl-bank-balances" (click)="showBalances.set(!showBalances())">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                 {{ showBalances() ? 'Hide balances' : 'Show balances' }}</button>
             </div>
@@ -80,7 +80,7 @@ type SortKey = 'date' | 'debit' | 'credit';
 
         <section class="card lines-card">
           <div class="lines-bar">
-            <div class="lines-filters">
+            <div class="lines-filters" data-guide="cl-bank-filters">
               <select class="sel" [ngModel]="accountId()" (ngModelChange)="selectAccount($event)">
                 <option [ngValue]="null">All accounts</option>
                 @for (a of shownAccounts(); track a.id) { <option [ngValue]="a.id">{{ a.bankCode }} {{ a.accountNo }}</option> }
@@ -90,19 +90,19 @@ type SortKey = 'date' | 'debit' | 'credit';
                 <span class="muted">to</span>
                 <input type="date" class="sel" [ngModel]="to()" (ngModelChange)="to.set($event || null); load()" aria-label="Date to" />
               </div>
-              <div class="seg">
+              <div class="seg" data-guide="cl-bank-tabs">
                 @for (t of lineTabs; track t.value) {
                   <button type="button" [class.on]="tab() === t.value" (click)="setTab(t.value)">{{ t.label }}</button>
                 }
               </div>
             </div>
-            <div class="search">
+            <div class="search" data-guide="cl-bank-search">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
               <input [ngModel]="q()" (ngModelChange)="q.set($event); page.set(0)" placeholder="Search description or reference" />
             </div>
           </div>
 
-          <div class="lines-scroll">
+          <div class="lines-scroll" data-guide="cl-bank-lines">
             <table class="tbl lines">
               <thead>
                 <tr>

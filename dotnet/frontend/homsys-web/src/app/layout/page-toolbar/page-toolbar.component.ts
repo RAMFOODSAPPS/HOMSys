@@ -35,60 +35,60 @@ import { GlobalToolbarService } from '../../core/services/global-toolbar.service
               (onClick)="cfg().submit!.onClick()" />
           }
           @if (cfg().cancel) {
-            <p-button icon="pi pi-times" pTooltip="Cancel" tooltipPosition="bottom"
+            <p-button data-guide="toolbar-cancel" icon="pi pi-times" pTooltip="Cancel" tooltipPosition="bottom"
               [text]="true"
               [loading]="cfg().cancel!.loading ? cfg().cancel!.loading!() : false"
               [disabled]="cfg().cancel!.disabled ? cfg().cancel!.disabled!() : false"
               (onClick)="cfg().cancel!.onClick()" />
           }
           @if (cfg().clearForm) {
-            <p-button icon="pi pi-eraser" pTooltip="Clear" tooltipPosition="bottom"
+            <p-button data-guide="toolbar-clearform" icon="pi pi-eraser" pTooltip="Clear" tooltipPosition="bottom"
               [text]="true"
               [disabled]="cfg().clearForm!.disabled ? cfg().clearForm!.disabled!() : false"
               (onClick)="cfg().clearForm!.onClick()" />
           }
           @if (cfg().add) {
-            <p-button icon="pi pi-plus" pTooltip="Add" tooltipPosition="bottom"
+            <p-button data-guide="toolbar-add" icon="pi pi-plus" pTooltip="Add" tooltipPosition="bottom"
               [text]="true"
               [loading]="cfg().add!.loading ? cfg().add!.loading!() : false"
               [disabled]="cfg().add!.disabled ? cfg().add!.disabled!() : false"
               (onClick)="cfg().add!.onClick()" />
           }
           @if (cfg().edit) {
-            <p-button icon="pi pi-pencil" pTooltip="Edit" tooltipPosition="bottom"
+            <p-button data-guide="toolbar-edit" icon="pi pi-pencil" pTooltip="Edit" tooltipPosition="bottom"
               [text]="true"
               [loading]="cfg().edit!.loading ? cfg().edit!.loading!() : false"
               [disabled]="cfg().edit!.disabled ? cfg().edit!.disabled!() : false"
               (onClick)="cfg().edit!.onClick()" />
           }
           @if (cfg().delete) {
-            <p-button icon="pi pi-trash" pTooltip="Delete" tooltipPosition="bottom"
+            <p-button data-guide="toolbar-delete" icon="pi pi-trash" pTooltip="Delete" tooltipPosition="bottom"
               [text]="true" severity="danger"
               [loading]="cfg().delete!.loading ? cfg().delete!.loading!() : false"
               [disabled]="cfg().delete!.disabled ? cfg().delete!.disabled!() : false"
               (onClick)="cfg().delete!.onClick()" />
           }
           @if (cfg().refresh) {
-            <p-button icon="pi pi-refresh" pTooltip="Refresh" tooltipPosition="bottom"
+            <p-button data-guide="toolbar-refresh" icon="pi pi-refresh" pTooltip="Refresh" tooltipPosition="bottom"
               [text]="true"
               [loading]="cfg().refresh!.loading ? cfg().refresh!.loading!() : false"
               [disabled]="cfg().refresh!.disabled ? cfg().refresh!.disabled!() : false"
               (onClick)="cfg().refresh!.onClick()" />
           }
           @if (cfg().history) {
-            <p-button icon="pi pi-history" pTooltip="History" tooltipPosition="bottom"
+            <p-button data-guide="toolbar-history" icon="pi pi-history" pTooltip="History" tooltipPosition="bottom"
               [text]="true"
               [disabled]="cfg().history!.disabled ? cfg().history!.disabled!() : false"
               (onClick)="cfg().history!.onClick()" />
           }
           @if (cfg().list) {
-            <p-button icon="pi pi-list" pTooltip="List" tooltipPosition="bottom"
+            <p-button data-guide="toolbar-list" icon="pi pi-list" pTooltip="List" tooltipPosition="bottom"
               [text]="true"
               [disabled]="cfg().list!.disabled ? cfg().list!.disabled!() : false"
               (onClick)="cfg().list!.onClick()" />
           }
           @if (cfg().find) {
-            <p-button icon="pi pi-search" pTooltip="Find" tooltipPosition="bottom"
+            <p-button data-guide="toolbar-find" icon="pi pi-search" pTooltip="Find" tooltipPosition="bottom"
               [text]="true"
               [loading]="cfg().find!.loading ? cfg().find!.loading!() : false"
               [disabled]="cfg().find!.disabled ? cfg().find!.disabled!() : false"
@@ -101,31 +101,31 @@ import { GlobalToolbarService } from '../../core/services/global-toolbar.service
           <p-divider layout="vertical" />
           <div class="action-group">
             @if (cfg().approve) {
-              <p-button icon="pi pi-check" [pTooltip]="cfg().approve!.label" tooltipPosition="bottom"
+              <p-button data-guide="toolbar-approve" icon="pi pi-check" [pTooltip]="cfg().approve!.label" tooltipPosition="bottom"
                 [text]="true" severity="success"
                 [disabled]="cfg().approve!.disabled ? cfg().approve!.disabled!() : false"
                 (onClick)="cfg().approve!.onClick()" />
             }
             @if (cfg().return) {
-              <p-button icon="pi pi-reply" pTooltip="Return to proponent" tooltipPosition="bottom"
+              <p-button data-guide="toolbar-return" icon="pi pi-reply" pTooltip="Return to proponent" tooltipPosition="bottom"
                 [text]="true" severity="secondary"
                 [disabled]="cfg().return!.disabled ? cfg().return!.disabled!() : false"
                 (onClick)="cfg().return!.onClick()" />
             }
             @if (cfg().reject) {
-              <p-button icon="pi pi-ban" pTooltip="Reject" tooltipPosition="bottom"
+              <p-button data-guide="toolbar-reject" icon="pi pi-ban" pTooltip="Reject" tooltipPosition="bottom"
                 [text]="true" severity="danger"
                 [disabled]="cfg().reject!.disabled ? cfg().reject!.disabled!() : false"
                 (onClick)="cfg().reject!.onClick()" />
             }
             @if (cfg().revert) {
-              <p-button icon="pi pi-replay" [pTooltip]="cfg().revert!.label ?? 'Revert (Admin) — back to the proponent'" tooltipPosition="bottom"
+              <p-button data-guide="toolbar-revert" icon="pi pi-replay" [pTooltip]="cfg().revert!.label ?? 'Revert (Admin) — back to the proponent'" tooltipPosition="bottom"
                 [text]="true" severity="warn"
                 [disabled]="cfg().revert!.disabled ? cfg().revert!.disabled!() : false"
                 (onClick)="cfg().revert!.onClick()" />
             }
             @if (cfg().cancelDoc) {
-              <p-button icon="pi pi-times-circle" [pTooltip]="cfg().cancelDoc!.label" tooltipPosition="bottom"
+              <p-button data-guide="toolbar-cancel-doc" icon="pi pi-times-circle" [pTooltip]="cfg().cancelDoc!.label" tooltipPosition="bottom"
                 [text]="true" severity="danger"
                 [disabled]="cfg().cancelDoc!.disabled ? cfg().cancelDoc!.disabled!() : false"
                 (onClick)="cfg().cancelDoc!.onClick()" />
@@ -138,7 +138,7 @@ import { GlobalToolbarService } from '../../core/services/global-toolbar.service
           <p-divider layout="vertical" />
         }
         @if (cfg().search) {
-          <div class="search-group">
+          <div data-guide="toolbar-search" class="search-group">
             <p-iconfield>
               <p-inputicon class="pi pi-search" />
               <input pInputText type="text" [(ngModel)]="searchTerm"
@@ -166,7 +166,7 @@ import { GlobalToolbarService } from '../../core/services/global-toolbar.service
           <p-divider layout="vertical" />
           <div class="action-group">
             @if (cfg().print) {
-              <span class="tooltip-wrap" pTooltip="Print" tooltipPosition="bottom">
+              <span data-guide="toolbar-print" class="tooltip-wrap" pTooltip="Print" tooltipPosition="bottom">
                 <p-button icon="pi pi-print"
                   [text]="true"
                   [disabled]="cfg().print!.disabled ? cfg().print!.disabled!() : false"
@@ -174,7 +174,7 @@ import { GlobalToolbarService } from '../../core/services/global-toolbar.service
               </span>
             }
             @if (cfg().export) {
-              <p-menu #exportMenu [model]="exportMenuItems()" [popup]="true" appendTo="body" />
+              <p-menu data-guide="toolbar-export" #exportMenu [model]="exportMenuItems()" [popup]="true" appendTo="body" />
               <span class="tooltip-wrap" [pTooltip]="cfg().export!.label ? '' : 'Export'" tooltipPosition="bottom">
                 <p-button [icon]="cfg().export!.label ? '' : 'pi pi-file-export'" [label]="cfg().export!.label"
                   [text]="!cfg().export!.label" [outlined]="!!cfg().export!.label" [size]="cfg().export!.label ? 'small' : undefined"
@@ -183,7 +183,7 @@ import { GlobalToolbarService } from '../../core/services/global-toolbar.service
               </span>
             }
             @if (cfg().import) {
-              <span class="tooltip-wrap" [class.word-first]="!!cfg().import!.label" [pTooltip]="cfg().import!.label ? '' : 'Import by Custkey'" tooltipPosition="bottom">
+              <span data-guide="toolbar-import" class="tooltip-wrap" [class.word-first]="!!cfg().import!.label" [pTooltip]="cfg().import!.label ? '' : 'Import by Custkey'" tooltipPosition="bottom">
                 <p-button [icon]="cfg().import!.label ? '' : 'pi pi-file-import'" [label]="cfg().import!.label"
                   [text]="!cfg().import!.label" [outlined]="!!cfg().import!.label" [size]="cfg().import!.label ? 'small' : undefined"
                   [disabled]="cfg().import!.disabled ? cfg().import!.disabled!() : false"
@@ -191,7 +191,7 @@ import { GlobalToolbarService } from '../../core/services/global-toolbar.service
               </span>
             }
             @if (cfg().importByName) {
-              <span class="tooltip-wrap" pTooltip="Import by Customer Name" tooltipPosition="bottom">
+              <span data-guide="toolbar-importbyname" class="tooltip-wrap" pTooltip="Import by Customer Name" tooltipPosition="bottom">
                 <p-button icon="pi pi-user-plus"
                   [text]="true"
                   [disabled]="cfg().importByName!.disabled ? cfg().importByName!.disabled!() : false"
@@ -204,7 +204,7 @@ import { GlobalToolbarService } from '../../core/services/global-toolbar.service
         <!-- Form Designer (Admin) -->
         @if (cfg().design) {
           <p-divider layout="vertical" />
-          <div class="action-group">
+          <div data-guide="toolbar-design" class="action-group">
             <span class="tooltip-wrap" pTooltip="Design Layout" tooltipPosition="bottom">
               <p-button icon="pi pi-objects-column"
                 [text]="true"

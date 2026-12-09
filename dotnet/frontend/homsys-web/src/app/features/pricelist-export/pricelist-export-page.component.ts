@@ -45,8 +45,8 @@ const EXPORT_PART_SIZE = 300;
           </div>
         }
         @if (!sidebarCollapsed()) {
-        <div class="pe-sidebar">
-          <div class="sidebar-heading-row">
+        <div class="pe-sidebar" data-guide="sal-pe-options">
+          <div class="sidebar-heading-row" data-guide="sal-pe-mode">
             <div class="sidebar-heading no-margin">Export Mode</div>
             <a class="hide-link" (click)="sidebarCollapsed.set(true)">Hide</a>
           </div>
@@ -58,13 +58,13 @@ const EXPORT_PART_SIZE = 300;
           }
 
           <div class="sidebar-heading">Branch @if (reportType() !== 'account' && branchLocked()) { <span class="required-star">*</span> }</div>
-          <p-select [options]="branches()" optionLabel="label" optionValue="value"
+          <p-select data-guide="sal-pe-branch" [options]="branches()" optionLabel="label" optionValue="value"
                     [ngModel]="selectedBranch()" (ngModelChange)="selectedBranch.set($event)" [showClear]="!branchLocked()"
                     [disabled]="branchLocked()" placeholder="All branches" [appendTo]="'body'" (onChange)="onBranchChange()" styleClass="sidebar-input" />
 
           @if (reportType() === 'zone') {
             <div class="sidebar-heading">Zones <span class="required-star">*</span></div>
-            <p-multiselect [options]="zoneOptions()" optionLabel="label" optionValue="value"
+            <p-multiselect data-guide="sal-pe-zones" [options]="zoneOptions()" optionLabel="label" optionValue="value"
                    [(ngModel)]="selectedZones" (onChange)="clearPreview()"
                    [showToggleAll]="true" display="chip" [filter]="true"
                    [disabled]="!selectedBranch()" [placeholder]="selectedBranch() ? 'Select zones' : 'All zones of every branch'" [appendTo]="'body'" styleClass="sidebar-input" />
@@ -72,7 +72,7 @@ const EXPORT_PART_SIZE = 300;
 
           @if (reportType() === 'grouped') {
             <div class="sidebar-heading">Compare to Customer (optional)</div>
-            <p-autoComplete [ngModel]="baselineCustomer()" (ngModelChange)="baselineCustomer.set($event); clearPreview()"
+            <p-autoComplete data-guide="sal-pe-baseline" [ngModel]="baselineCustomer()" (ngModelChange)="baselineCustomer.set($event); clearPreview()"
                    [suggestions]="baselineSuggestions()" field="custKey" [minLength]="2" [delay]="500"
                    [disabled]="groupedFieldsDisabled() || !selectedBranch()"
                    [showClear]="true" [appendTo]="'body'" placeholder="Search customer key or name"
@@ -86,14 +86,14 @@ const EXPORT_PART_SIZE = 300;
           }
 
           <div class="sidebar-heading">Effectivity Date <span class="required-star">*</span></div>
-          <p-datepicker [(ngModel)]="effectivityDate" dateFormat="mm/dd/yy" [appendTo]="'body'" (onSelect)="clearPreview()"
+          <p-datepicker data-guide="sal-pe-date" [(ngModel)]="effectivityDate" dateFormat="mm/dd/yy" [appendTo]="'body'" (onSelect)="clearPreview()"
                  [disabled]="groupedFieldsDisabled()" styleClass="sidebar-input" />
 
           <div class="sidebar-heading">SRP Markup %</div>
-          <p-inputnumber [(ngModel)]="srpMarkupPercent" mode="decimal" [minFractionDigits]="0" [maxFractionDigits]="2" [min]="0"
+          <p-inputnumber data-guide="sal-pe-srp" [(ngModel)]="srpMarkupPercent" mode="decimal" [minFractionDigits]="0" [maxFractionDigits]="2" [min]="0"
                  (onInput)="clearPreview()" [disabled]="groupedFieldsDisabled()" styleClass="sidebar-input srp-input" />
 
-          <p-button [label]="allBranchesMode() ? 'Generate all branches' : 'Generate'" icon="pi pi-table" [loading]="generating()"
+          <p-button data-guide="sal-pe-generate" [label]="allBranchesMode() ? 'Generate all branches' : 'Generate'" icon="pi pi-table" [loading]="generating()"
                  [disabled]="generateDisabled()" styleClass="generate-btn"
                  (onClick)="generate()" />
           @if (allBranchesMode()) {
@@ -101,7 +101,7 @@ const EXPORT_PART_SIZE = 300;
           }
 
           @if (previewResult() || zonePreviewResult() || accountPreviewFailed()) {
-            <button type="button" class="pe-export-btn sidebar-export-btn" [disabled]="exporting()" (click)="onExportClick($event, exportMenu)">
+            <button type="button" class="pe-export-btn sidebar-export-btn" data-guide="sal-pe-export" [disabled]="exporting()" (click)="onExportClick($event, exportMenu)">
               <i class="pi pi-download"></i> {{ exportProgress() ?? 'Export' }}
             </button>
             <p-menu #exportMenu [model]="exportMenuItems()" [popup]="true" appendTo="body" />
@@ -117,12 +117,12 @@ const EXPORT_PART_SIZE = 300;
                 <a class="clear-link" (click)="clearCustomers()">Clear</a>
               }
             </div>
-            <div class="all-customers-toggle">
+            <div class="all-customers-toggle" data-guide="sal-pe-allcustomers">
               <p-checkbox [binary]="true" inputId="allCustomers" [ngModel]="allCustomers()" [disabled]="loadingAllCustomers() || (branchLocked() && !selectedBranch())"
                           (onChange)="onAllCustomersChange($event.checked)" />
               <label for="allCustomers">All Customers@if (!selectedBranch()) { (all branches) }</label>
             </div>
-            <div class="customers-input-row" [class.collapsed]="customersCollapsed()" #customersRow (click)="onCustomersBoxClick()">
+            <div class="customers-input-row" data-guide="sal-pe-customers" [class.collapsed]="customersCollapsed()" #customersRow (click)="onCustomersBoxClick()">
               <p-autoComplete [ngModel]="selectedCustomers()" (ngModelChange)="selectedCustomers.set($event)" [suggestions]="customerSuggestions()"
                      field="cusName" [multiple]="true" [minLength]="2"
                      [delay]="1000" [appendTo]="'body'" placeholder="Search customer key or name"
@@ -154,11 +154,11 @@ const EXPORT_PART_SIZE = 300;
         </div>
         }
 
-        <div class="pe-main">
+        <div class="pe-main" data-guide="sal-pe-results">
           @if (reportType() !== 'zone') {
             @if (previewResult(); as result) {
               <div class="results-section" [class.fullscreen]="isFullscreen()">
-                <div class="pe-toolbar">
+                <div class="pe-toolbar" data-guide="sal-pe-resulttools">
                   <div class="pe-summary">{{ filteredRows().length }} items · {{ result.customers.length }} {{ reportType() === 'grouped' ? 'price groups' : 'customers' }}</div>
                   <div class="pe-toolbar-actions">
                     <span class="p-input-icon-left filter-field">
@@ -235,7 +235,7 @@ const EXPORT_PART_SIZE = 300;
           } @else {
             @if (zonePreviewResult(); as zresult) {
               <div class="results-section" [class.fullscreen]="isFullscreen()">
-                <div class="pe-toolbar">
+                <div class="pe-toolbar" data-guide="sal-pe-resulttools">
                   <div class="pe-summary">{{ zoneFilteredRows().length }} items · {{ zresult.zones.length }} zones</div>
                   <div class="pe-toolbar-actions">
                     <span class="p-input-icon-left filter-field">

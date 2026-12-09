@@ -50,13 +50,13 @@ function emptyDef(): DashboardDef {
             @if (item()) { <a class="an-link an-small" [routerLink]="['/analytics/dashboard']" [state]="{ dashboardId: item()!.id }">Open in Data Analytics <i class="pi pi-external-link"></i></a> }
           </div>
         } @else {
-          <div class="an-report-actions">
+          <div class="an-report-actions" data-guide="anl-dash-actions">
             <span class="an-side-title">{{ item()?.name ?? 'New dashboard' }}</span>
             @if (item() && !item()!.canEdit) { <span class="an-badge"><i class="pi pi-eye"></i> View only</span> }
             @if (item()?.isSystem) { <span class="an-badge"><i class="pi pi-verified"></i> System template</span> }
             <span class="an-spacer"></span>
             @if (canEdit()) {
-              <p-button [label]="editMode() ? 'Done editing' : 'Edit layout'" [icon]="editMode() ? 'pi pi-check' : 'pi pi-pencil'" size="small"
+              <p-button data-guide="anl-dash-edit" [label]="editMode() ? 'Done editing' : 'Edit layout'" [icon]="editMode() ? 'pi pi-check' : 'pi pi-pencil'" size="small"
                         [outlined]="!editMode()" (onClick)="editMode.set(!editMode())" />
             }
             <p-button label="Save As" icon="pi pi-copy" size="small" [text]="true" (onClick)="propsMode.set('saveAs'); propsOpen.set(true)" />
@@ -65,7 +65,7 @@ function emptyDef(): DashboardDef {
         }
 
         <!-- Filter bar: date first, branch locked for scoped users, then slicers -->
-        <div class="an-filterbar">
+        <div class="an-filterbar" data-guide="anl-dash-filters">
           @if (m.scope) { <span class="an-chip an-chip-lock"><i class="pi pi-lock"></i> Branch: {{ m.scope }}</span> }
           @for (f of def().filters; track $index; let i = $index) {
             @if (datasetFor(f.field); as fd) { @if (!(m.scope && f.field === 'branch')) {
@@ -90,7 +90,7 @@ function emptyDef(): DashboardDef {
         }
 
         @if (!def().widgets.length) {
-          <div class="an-empty an-start">
+          <div class="an-empty an-start" data-guide="anl-dash-empty">
             <i class="pi pi-th-large"></i>
             @if (canEdit() && !homeMode()) {
               <div>This dashboard is empty.</div>
@@ -99,7 +99,7 @@ function emptyDef(): DashboardDef {
           </div>
         }
 
-        <div class="an-grid">
+        <div class="an-grid" data-guide="anl-dash-grid">
           @for (w of def().widgets; track w.id; let i = $index) {
             <div class="an-cell" [style.grid-column]="'span ' + w.w" [style.height.px]="w.h * rowPx"
                  pDroppable="an-widget" (onDrop)="dropOn(i)" [class.an-editing]="editMode()">

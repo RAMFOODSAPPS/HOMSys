@@ -28,8 +28,6 @@ import { FormLayoutItem, cellStyle, defaultItems, mergeLayout } from '../../../c
 import { FormDesignerComponent } from '../../../shared/form-designer/form-designer.component';
 import { ResizableColumnsDirective } from '../../../shared/resizable-columns.directive';
 import { TASAF_FIELDS, TASAF_FORM_KEY } from './tasaf-layout';
-import { TASAF_GUIDE, TASAF_GUIDE_STEPS } from './tasaf-guide';
-import { GuideService } from '../../../core/services/guide.service';
 import { buildTasafPdf, isFreeGoodsProgram, isTradeDealProgram } from './tasaf-pdf';
 import { TasafWorksheetService } from '../../../core/services/tasaf-worksheet.service';
 import { TasafWorksheetListItem, TasafWorksheetType } from '../../../core/models/tasaf-worksheet.model';
@@ -85,8 +83,6 @@ function blankProduct(): TasafProduct {
       <div class="doc-head">
         <div>
           <div class="doc-title">TRADE ACTIVITY SPEND APPROVAL FORM</div>
-          <button type="button" class="guide-btn" data-guide="tasaf-guide" (click)="showGuide()" pTooltip="Step-by-step guide to this form" tooltipPosition="bottom">
-            <i class="pi pi-question-circle"></i> Guide</button>
         </div>
         <div class="doc-meta">
           <span>Document No.</span>
@@ -927,9 +923,6 @@ export class TasafPageComponent implements OnInit, OnDestroy {
 
   // ── Form Designer layout ──
   protected readonly formKey   = TASAF_FORM_KEY;
-  private tour = inject(GuideService);
-  /** Replay the first-time guide (Guide button). */
-  protected showGuide() { this.tour.start(TASAF_GUIDE, TASAF_GUIDE_STEPS); }
   protected readonly fields    = TASAF_FIELDS;
   protected readonly cellStyle = cellStyle;
   private readonly fieldDefs   = new Map(TASAF_FIELDS.map(d => [d.key, d]));
@@ -1106,8 +1099,6 @@ export class TasafPageComponent implements OnInit, OnDestroy {
     this.navSub = this.router.events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(() => this.handleNavState());
     this.syncToolbar();
     this.tabBar.registerDirtyChecker(TAB, () => this.isDirty());
-    // First-time guide: starts by itself on a new TASAF, until finished or skipped.
-    if (!(history.state as Record<string, unknown>)?.['tasafId']) void this.tour.autoStart(TASAF_GUIDE, TASAF_GUIDE_STEPS, 1200);
   }
 
   ngOnDestroy() {

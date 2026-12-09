@@ -40,7 +40,7 @@ const IMPORT_COLS: ImportColumn[] = [
       entityName="Roles"
       (importRows)="handleImportRows($event)" />
 
-    <p-table
+    <p-table data-guide="adm-roles-table"
       [value]="filteredRoles()"
       [loading]="loading()"
       [paginator]="true"

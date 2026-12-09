@@ -40,11 +40,11 @@ type Sums = { pre: number; planned: number; actual: number; post: number };
     <div class="page">
     @if (!pe()) {
       <!-- ── List ── -->
-      <section class="card">
+      <section class="card" data-guide="tsf-pe-list">
         <div class="sec-head">
           <h3>Post Evaluation</h3>
           <span class="muted">When a TASAF is Completed (TPARs done), its post evaluation is created here as a Draft and the proponent is notified. Its approval closes the TASAF. Click a row to open it.</span>
-          <span class="chk">
+          <span class="chk" data-guide="tsf-pe-counts">
             @for (c of counts(); track c.status) { <p-tag [value]="c.status + ' ' + c.n" [severity]="c.sev" /> }
           </span>
         </div>
@@ -90,7 +90,7 @@ type Sums = { pre: number; planned: number; actual: number; post: number };
     } @else {
       <!-- ── The form ── -->
       @let p = pe()!;
-      <section class="card">
+      <section class="card" data-guide="tsf-pe-header">
         <div class="sec-head">
           <h3>{{ p.kind === 'Promo' ? 'Customer Specific Promo Post Evaluation' : 'Post Activity Form' }}</h3>
           <p-tag [value]="p.status" [severity]="peSev(p.status)" />
@@ -114,7 +114,7 @@ type Sums = { pre: number; planned: number; actual: number; post: number };
         </div>
       </section>
 
-      <section class="card">
+      <section class="card" data-guide="tsf-pe-execution">
         <h3>Execution</h3>
         <table class="ex">
           <tr><th></th><th>Start Date</th><th>End Date</th></tr>
@@ -132,7 +132,7 @@ type Sums = { pre: number; planned: number; actual: number; post: number };
       </section>
 
       @if (p.kind === 'Promo') {
-        <section class="card">
+        <section class="card" data-guide="tsf-pe-sales">
           <h3>Sales Evaluation</h3>
           @if (!p.lines.length) { <p class="muted">The TASAF lists no promoted SKUs.</p> } @else {
           <div class="scroll">
@@ -176,7 +176,7 @@ type Sums = { pre: number; planned: number; actual: number; post: number };
       }
 
       <div class="pair">
-      <section class="card">
+      <section class="card" data-guide="tsf-pe-cost">
         <h3>Cost Evaluation</h3>
         <table class="ce">
           <tr><th></th><th class="num">Planned Cost</th><th class="num">Actual Cost <span class="req">*</span></th><th class="num">Savings</th><th class="num">Variance</th><th></th></tr>
@@ -197,7 +197,7 @@ type Sums = { pre: number; planned: number; actual: number; post: number };
         <small class="muted">Approved TPARs of this TASAF: {{ p.tparApprovedTotal | number:'1.2-2' }} (the starting actual cost).
           @if (p.kind === 'Promo') { CTS = cost ÷ promo-period sales (planned ÷ planned, actual ÷ actual). }</small>
       </section>
-        <section class="card">
+        <section class="card" data-guide="tsf-pe-attachments">
           <div class="sec-head">
             <h3>Attachments</h3>
             <span class="muted">Photos, proof of execution, receipts — PDF, JPG, PNG, Excel, Word or PowerPoint, up to 10 MB each. Photos are compressed automatically.</span>
@@ -228,14 +228,14 @@ type Sums = { pre: number; planned: number; actual: number; post: number };
       </div>
 
       @if (p.kind === 'Promo') {
-        <section class="card">
+        <section class="card" data-guide="tsf-pe-conclusion">
           <h3>Conclusion / Recommendation <span class="req">*</span></h3>
           <textarea pTextarea [autoResize]="true" rows="3" maxlength="4000" class="w-full" [(ngModel)]="conclusion" [disabled]="!p.canEdit" (ngModelChange)="touch()"
             placeholder="What worked / what didn't"></textarea>
         </section>
       }
 
-      <section class="card">
+      <section class="card" data-guide="tsf-pe-approval">
         <h3>Approval</h3>
         <div class="sign">
           <div><label>Prepared by</label><strong>{{ p.proponentName }}</strong><small class="muted">Proponent</small></div>

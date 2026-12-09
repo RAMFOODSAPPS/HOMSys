@@ -49,20 +49,20 @@ const addMonths = (p: string, n: number) => {
       @if (!f.periods.length) {
         <p-message severity="info" styleClass="w-full" text="No RDP sales uploaded yet. Upload distributor files on the RDP Sales Upload page." />
       } @else {
-        <div class="filters">
+        <div class="filters" data-guide="rdp-uba-filters">
           <label>Area<p-multiSelect [options]="f.areas" [(ngModel)]="areas" placeholder="All areas" (onChange)="reload()" [showToggleAll]="false" /></label>
           <label>RDM<p-multiSelect [options]="f.rdms" [(ngModel)]="rdms" placeholder="All RDMs" (onChange)="reload()" [showToggleAll]="false" /></label>
           <label>Distributor<p-multiSelect [options]="distributorOptions()" [(ngModel)]="distributorIds" optionLabel="label" optionValue="id"
             placeholder="All distributors" [filter]="true" (onChange)="reload()" styleClass="dist" [maxSelectedLabels]="2" /></label>
-          <label>Quick range<p-select [options]="quickRanges()" [(ngModel)]="quick" optionLabel="label" optionValue="value"
+          <label data-guide="rdp-uba-range">Quick range<p-select [options]="quickRanges()" [(ngModel)]="quick" optionLabel="label" optionValue="value"
             placeholder="Custom" (onChange)="applyQuick()" /></label>
           <label>From<p-select [options]="periodOptions()" [(ngModel)]="from" optionLabel="label" optionValue="value" (onChange)="quick = null; monthPrev = null; reload()" /></label>
           <label>To<p-select [options]="periodOptions()" [(ngModel)]="to" optionLabel="label" optionValue="value" (onChange)="quick = null; monthPrev = null; reload()" /></label>
-          <label>Show<p-select [options]="metrics" [(ngModel)]="metric" optionLabel="label" optionValue="value" (onChange)="reload()" /></label>
+          <label data-guide="rdp-uba-show">Show<p-select [options]="metrics" [(ngModel)]="metric" optionLabel="label" optionValue="value" (onChange)="reload()" /></label>
           <p-button label="Clear filters" icon="pi pi-filter-slash" severity="secondary" [outlined]="true"
             [disabled]="!filtered()" (onClick)="clearFilters()" />
         </div>
-        <div class="chips">
+        <div class="chips" data-guide="rdp-uba-chips">
           @for (c of chips(); track c.key) {
             <span class="chip">{{ c.label }}<button type="button" [attr.aria-label]="'Remove ' + c.label" (click)="c.remove()"><i class="pi pi-times"></i></button></span>
           } @empty {
@@ -71,7 +71,7 @@ const addMonths = (p: string, n: number) => {
         </div>
 
         @if (summary(); as s) {
-          <div class="kpis">
+          <div class="kpis" data-guide="rdp-uba-kpis">
             <div class="kpi"><span>Buying accounts (unique) · {{ rangeLabel() }}</span><b>{{ s.buyingAccounts.value | number:'1.0-0' }}</b>
               <small [class]="cls(s.buyingAccounts)">{{ change(s.buyingAccounts, s) }}</small></div>
             <div class="kpi"><span>Net sales · {{ rangeLabel() }}</span><b>{{ peso(s.netSales.value) }}</b>
@@ -84,11 +84,11 @@ const addMonths = (p: string, n: number) => {
           </div>
 
           <div class="two">
-            <section class="card">
+            <section class="card" data-guide="rdp-uba-trend">
               <h3>{{ metricLabel() }} per month · {{ s.distributors }} distributor{{ s.distributors === 1 ? '' : 's' }}</h3>
               <p-chart type="line" [data]="chartData()" [options]="chartOptions" height="260px" (onDataSelect)="pickMonth($event)" />
             </section>
-            <section class="card">
+            <section class="card" data-guide="rdp-uba-area">
               <h3>{{ metricLabel() }} by area, {{ rangeLabel() }}</h3>
               <table class="mini">
                 <thead><tr><th>Area</th><th class="n">{{ metricLabel() }}</th><th class="n">Share</th></tr></thead>
@@ -100,13 +100,13 @@ const addMonths = (p: string, n: number) => {
           </div>
         }
 
-        <section class="card">
+        <section class="card" data-guide="rdp-uba-leaderboard">
           <h3>Topline by distributor · {{ metricLabel() }}, {{ rangeLabel() }}</h3>
           <app-uba-matrix [split]="leaderboard()" title="Distributor" [owner]="true"
             [selectable]="true" [selected]="pickedDistributors()" (pick)="toggleDistributor($event.keys[0])" />
         </section>
 
-        <section class="card">
+        <section class="card" data-guide="rdp-uba-channels">
           <h3>Channel type · {{ metricLabel() }}, {{ rangeLabel() }}</h3>
           <p class="sub">Each account is counted once, under its most common channel label. Files with no channel show under
             “No channel in source”; labels not yet mapped show as “Unmapped: …” (map them on the RDP Sales Upload page).</p>
@@ -114,7 +114,7 @@ const addMonths = (p: string, n: number) => {
             [selectable]="true" [selected]="channelPick" (pick)="toggleChannel($event.keys[0])" />
         </section>
 
-        <section class="card">
+        <section class="card" data-guide="rdp-uba-explorer">
           <h3>Split explorer</h3>
           <p class="sub">Choose how rows are grouped and click a row to open its next level. Lower-level counts can add up to more than
             their parent, because one account can buy from several categories.</p>

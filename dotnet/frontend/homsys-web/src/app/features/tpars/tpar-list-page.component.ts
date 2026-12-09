@@ -25,11 +25,11 @@ import { Tpar, TPAR_STATUS_SEVERITY, TparTasaf } from '../../core/models/tpar.mo
   imports: [DatePipe, DecimalPipe, FormsModule, TableModule, TagModule, ButtonModule, CheckboxModule, TooltipModule],
   template: `
     <div class="page">
-      <section class="card">
+      <section class="card" data-guide="tsf-tparlist-tasafs">
         <div class="sec-head">
           <h3>Approved TASAFs</h3>
           <span class="muted">Click a TASAF to see its TPARs.</span>
-          <label class="chk"><p-checkbox [binary]="true" [(ngModel)]="showCompleted" (onChange)="loadTasafs()" /> Show Completed</label>
+          <label class="chk" data-guide="tsf-tparlist-completed"><p-checkbox [binary]="true" [(ngModel)]="showCompleted" (onChange)="loadTasafs()" /> Show Completed</label>
         </div>
         <p-table [value]="filteredTasafs()" [loading]="loading()" selectionMode="single" [selection]="selected()" (selectionChange)="selectTasaf($event)"
           dataKey="id" [paginator]="filteredTasafs().length > 10" [rows]="10" styleClass="p-datatable-sm">
@@ -62,7 +62,7 @@ import { Tpar, TPAR_STATUS_SEVERITY, TparTasaf } from '../../core/models/tpar.mo
               <td><p-tag [value]="t.status" [severity]="tasafSev(t.status)" /></td>
               <td class="nowrap">
                 @if (t.status === 'Approved' && t.balance > 0) {
-                  <p-button icon="pi pi-plus" size="small" [text]="true" pTooltip="New TPAR for this TASAF" (onClick)="newFor(t, $event)" />
+                  <p-button data-guide="tsf-tparlist-newfor" icon="pi pi-plus" size="small" [text]="true" pTooltip="New TPAR for this TASAF" (onClick)="newFor(t, $event)" />
                 }
               </td>
             </tr>
@@ -73,7 +73,7 @@ import { Tpar, TPAR_STATUS_SEVERITY, TparTasaf } from '../../core/models/tpar.mo
         </p-table>
       </section>
 
-      <section class="card">
+      <section class="card" data-guide="tsf-tparlist-tpars">
         <div class="sec-head">
           @if (selected(); as t) {
             <h3>TPARs — {{ t.refNo }} {{ t.title }}</h3>

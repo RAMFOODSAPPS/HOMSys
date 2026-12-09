@@ -34,18 +34,18 @@ interface OosLineRow {
         </p-message>
       }
 
-      <div class="table-scroll">
+      <div class="table-scroll" data-guide="sal-oos-table">
         <p-table [value]="oosOrders()" [loading]="loading()" [paginator]="true" [rows]="25"
                  [rowsPerPageOptions]="[25, 50, 100]" dataKey="soId" styleClass="p-datatable-sm">
           <ng-template pTemplate="header">
             <tr>
               <th pSortableColumn="soId">SOID <p-sortIcon field="soId" /></th>
-              <th pSortableColumn="soNo">BMS SO# <p-sortIcon field="soNo" /></th>
+              <th pSortableColumn="soNo" data-guide="sal-oos-sono">BMS SO# <p-sortIcon field="soNo" /></th>
               <th pSortableColumn="orderDate">Order Date <p-sortIcon field="orderDate" /></th>
               <th pSortableColumn="custKey">CustKey <p-sortIcon field="custKey" /></th>
               <th pSortableColumn="cusName">Customer <p-sortIcon field="cusName" /></th>
               <th pSortableColumn="poNum">PO No. <p-sortIcon field="poNum" /></th>
-              <th>OOS Lines</th>
+              <th data-guide="sal-oos-lines">OOS Lines</th>
             </tr>
           </ng-template>
           <ng-template pTemplate="body" let-o>

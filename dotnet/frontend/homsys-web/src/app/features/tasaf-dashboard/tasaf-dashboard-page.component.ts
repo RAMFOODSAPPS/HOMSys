@@ -24,16 +24,16 @@ type Totals = Omit<TasafDashboardRow, 'salesGroupId' | 'salesGroup' | 'chainId' 
     <div class="page">
       <section class="card head">
         <h2>Budget Dashboard</h2>
-        <label class="yr">Year
+        <label class="yr" data-guide="tsf-dash-year">Year
           <p-select [options]="years()" [ngModel]="year()" (ngModelChange)="pickYear($event)" styleClass="yr-sel" />
         </label>
         @if (editing()) { <span class="edit-note"><i class="pi pi-pencil"></i> Editing budgets for {{ year() }} — Save on the toolbar.</span> }
-        <span class="muted note">Created = all but Draft / Cancelled · Approved = Approved + Completed · Completed = their approved TPARs ·
+        <span class="muted note" data-guide="tsf-dash-note">Created = all but Draft / Cancelled · Approved = Approved + Completed · Completed = their approved TPARs ·
           Balance = Budget − Approved. LKA is shown by Area. A TASAF with several chains or areas splits its amount evenly.</span>
       </section>
 
       @for (v of views; track v.key) {
-        <section class="card">
+        <section class="card" [attr.data-guide]="'tsf-dash-' + v.key">
           <h3>{{ v.title }}</h3>
           <div class="tbl-wrap">
           <table class="dash">

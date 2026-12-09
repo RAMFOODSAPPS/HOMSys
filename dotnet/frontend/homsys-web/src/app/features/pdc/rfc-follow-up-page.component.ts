@@ -32,12 +32,12 @@ import { RfcCandidateDto, RfcFollowUpDto } from '../../core/models/collection.mo
         HOMS A/R. A single RFC of the same amount is linked automatically after each AROF4HO sync; pick the others here.</div>
     </div>
     <div class="pdcm-head-acts">
-      <label class="chk"><input type="checkbox" [ngModel]="showLinked()" (ngModelChange)="showLinked.set($event); load()" /> Linked in the last 30 days</label>
-      <button type="button" class="pdcm-btn" [disabled]="busy()" (click)="autoLink()">Re-check RFCs</button>
+      <label class="chk" data-guide="cl-rfc-linked"><input type="checkbox" [ngModel]="showLinked()" (ngModelChange)="showLinked.set($event); load()" /> Linked in the last 30 days</label>
+      <button type="button" class="pdcm-btn" data-guide="cl-rfc-recheck" [disabled]="busy()" (click)="autoLink()">Re-check RFCs</button>
     </div>
   </div>
 
-  <div class="pdcm-panel">
+  <div class="pdcm-panel" data-guide="cl-rfc-table">
     <div class="tw">
       <table class="t">
         <thead><tr>

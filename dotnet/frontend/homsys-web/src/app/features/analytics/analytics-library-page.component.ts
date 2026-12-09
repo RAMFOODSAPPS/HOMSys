@@ -29,14 +29,14 @@ export const HOME_DASHBOARD_KEY = 'homsys.homeDashboardId';
     <p-confirmdialog />
     <div class="an-library">
       <div class="an-library-head">
-        <p-selectButton [options]="kinds" optionLabel="label" optionValue="value" [ngModel]="kind()" (ngModelChange)="kind.set($event)" size="small" />
+        <p-selectButton data-guide="anl-kind" [options]="kinds" optionLabel="label" optionValue="value" [ngModel]="kind()" (ngModelChange)="kind.set($event)" size="small" />
         <span class="an-spacer"></span>
-        <p-button label="New report" icon="pi pi-chart-bar" size="small" (onClick)="router.navigate(['/analytics/report'])" />
-        <p-button label="New dashboard" icon="pi pi-th-large" size="small" [outlined]="true" (onClick)="router.navigate(['/analytics/dashboard'])" />
+        <p-button data-guide="anl-new-report" label="New report" icon="pi pi-chart-bar" size="small" (onClick)="router.navigate(['/analytics/report'])" />
+        <p-button data-guide="anl-new-dashboard" label="New dashboard" icon="pi pi-th-large" size="small" [outlined]="true" (onClick)="router.navigate(['/analytics/dashboard'])" />
       </div>
 
       @for (sec of sections(); track sec.label) {
-        <div class="an-section-head">{{ sec.label }} <span class="an-muted">({{ sec.items.length }})</span></div>
+        <div class="an-section-head" data-guide="anl-sections">{{ sec.label }} <span class="an-muted">({{ sec.items.length }})</span></div>
         @if (sec.items.length) {
           <p-table [value]="sec.items" size="small" styleClass="an-table" [rowHover]="true">
             <ng-template pTemplate="header">
@@ -54,7 +54,7 @@ export const HOME_DASHBOARD_KEY = 'homsys.homeDashboardId';
                 <td>{{ it.ownerName }}</td>
                 <td>{{ access(it) }}</td>
                 <td>{{ it.updatedAt | date:'MMM d, y' }}</td>
-                <td><p-button icon="pi pi-ellipsis-v" size="small" [text]="true" [rounded]="true" (onClick)="openMenu($event, it)" /></td>
+                <td><p-button data-guide="anl-row-menu" icon="pi pi-ellipsis-v" size="small" [text]="true" [rounded]="true" (onClick)="openMenu($event, it)" /></td>
               </tr>
             </ng-template>
           </p-table>

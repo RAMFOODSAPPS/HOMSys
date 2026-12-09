@@ -99,15 +99,15 @@ const EXPORT_COLS: ExportColumn[] = [
       </div>
     </app-find-panel>
 
-    <div class="filters">
-      <p-select [options]="groups()" [ngModel]="group()" (ngModelChange)="group.set($event)"
+    <div class="filters" data-guide="sal-prd-filters">
+      <p-select data-guide="sal-prd-segment" [options]="groups()" [ngModel]="group()" (ngModelChange)="group.set($event)"
         placeholder="All segments" [showClear]="true" [filter]="true" styleClass="group-sel" />
-      <p-selectButton [options]="statusViews" [ngModel]="statusView()" (ngModelChange)="statusView.set($event)"
+      <p-selectButton data-guide="sal-prd-status" [options]="statusViews" [ngModel]="statusView()" (ngModelChange)="statusView.set($event)"
         optionLabel="label" optionValue="value" [allowEmpty]="false" />
       <span class="count">{{ filtered().length }} of {{ all().length }} items</span>
     </div>
 
-    <p-table [value]="filtered()" [loading]="loading()" [paginator]="true" [rows]="25"
+    <p-table data-guide="sal-prd-table" [value]="filtered()" [loading]="loading()" [paginator]="true" [rows]="25"
       [rowsPerPageOptions]="[25, 50, 100, 500]" selectionMode="single" [(selection)]="selected" dataKey="id"
       styleClass="p-datatable-sm" [scrollable]="true">
       <ng-template pTemplate="header">

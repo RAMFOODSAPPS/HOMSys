@@ -43,7 +43,7 @@ const SHORT_MODE: Record<string, string> = { Cash: 'CASH', Check: 'CHEQUE',PostD
       <aside class="vq-side">
         <div class="vq-side-top">
           <div class="vq-side-title"><span>Verification queue</span></div>
-          <div class="vq-tabs">
+          <div class="vq-tabs" data-guide="cl-vq-tabs">
             @for (t of tabs; track t.value) {
               <button type="button" [class.on]="tab() === t.value" (click)="tab.set(t.value)">
                 @if (t.value !== 'all') { <span class="dot" [class]="'dot dot-' + t.value"></span> }
@@ -51,7 +51,7 @@ const SHORT_MODE: Record<string, string> = { Cash: 'CASH', Check: 'CHEQUE',PostD
               </button>
             }
           </div>
-          <select class="sel" [ngModel]="siteId()" (ngModelChange)="siteId.set($event)">
+          <select class="sel" data-guide="cl-vq-filters" [ngModel]="siteId()" (ngModelChange)="siteId.set($event)">
             <option [ngValue]="null">All branches</option>
             @for (s of sites(); track s.id) { <option [ngValue]="s.id">{{ s.name }}</option> }
           </select>
@@ -65,7 +65,7 @@ const SHORT_MODE: Record<string, string> = { Cash: 'CASH', Check: 'CHEQUE',PostD
             <input [ngModel]="q()" (ngModelChange)="q.set($event)" placeholder="Receipt or customer" />
           </div>
         </div>
-        <div class="vq-list">
+        <div class="vq-list" data-guide="cl-vq-list">
           @for (r of raQueue(); track r.id) {
             <button type="button" class="vq-item ra-row" (click)="openRa(r.id)" [title]="'Opens the Remittance Advice — verified or returned as a whole'">
               <span class="mono strong">RA #{{ r.id }} · {{ r.chainName }}</span>
@@ -114,7 +114,7 @@ const SHORT_MODE: Record<string, string> = { Cash: 'CASH', Check: 'CHEQUE',PostD
           <!-- Design "Verification Queue v2" (2026-11-23): invoices and the checklist side by side, bank match across both,
                encoder + actions in the footer. Layout only: every action and gate is the page's own. -->
           <div class="vq-cols">
-            <div class="vq-col">
+            <div class="vq-col" data-guide="cl-vq-invoices">
               <div class="vq-col-head">
                 <span class="strong grow">Applied to invoices</span>
                 <span class="muted sm">{{ c.invoices.length }} invoice{{ c.invoices.length === 1 ? '' : 's' }}</span>
@@ -154,7 +154,7 @@ const SHORT_MODE: Record<string, string> = { Cash: 'CASH', Check: 'CHEQUE',PostD
               @if (c.remarks) { <div class="muted">Remarks: {{ c.remarks }}</div> }
             </div>
 
-            <div class="vq-col">
+            <div class="vq-col" data-guide="cl-vq-checklist">
               <div class="vq-col-head">
                 <span class="strong grow">Check against the receipt</span>
                 <div class="bar"><div [style.width.%]="progress().pct"></div></div>
@@ -172,7 +172,7 @@ const SHORT_MODE: Record<string, string> = { Cash: 'CASH', Check: 'CHEQUE',PostD
               </div>
 
               @if (c.paymentMode === 'PostDatedCheck' && !c.deposit && c.canRecordDeposit) {
-                <div class="vq-dep">
+                <div class="vq-dep" data-guide="cl-vq-deposit">
                   <span class="strong">Enter the deposit</span>
                   <span class="muted">The branch left it blank — fill it in from the deposit slip.</span>
                   <div class="vq-dep-row">
@@ -189,7 +189,7 @@ const SHORT_MODE: Record<string, string> = { Cash: 'CASH', Check: 'CHEQUE',PostD
           </div>
 
           @if (c.bankLine; as b) {
-            <div class="vq-bank" [class.ok]="b.confirmed">
+            <div class="vq-bank" data-guide="cl-vq-bank" [class.ok]="b.confirmed">
               <span class="ico">✓</span>
               <div class="txt">
                 <span class="strong">{{ b.confirmed ? 'Bank match approved' + (b.confirmedBy ? ' by ' + b.confirmedBy : '') : (c.paymentMode === 'PostDatedCheck' && !c.pdcMatchByFinance ? 'Bank match found — the CNC Verifier confirms it on the PDC Monitor' : 'Bank match found — verifying approves it') }}</span>
@@ -209,7 +209,7 @@ const SHORT_MODE: Record<string, string> = { Cash: 'CASH', Check: 'CHEQUE',PostD
                 <textarea rows="2" [ngModel]="note()" (ngModelChange)="note.set($event)" placeholder="Add details for the branch (optional)"></textarea>
               </div>
             }
-            <div class="foot-bar">
+            <div class="foot-bar" data-guide="cl-vq-actions">
               <span class="muted enc">Encoded by {{ c.createdBy }}@if (c.createdByName) { - {{ c.createdByName }} }@if (c.createdByBranch) { · {{ c.createdByBranch }} }@if (c.submittedAt) { · submitted {{ c.submittedAt | date:'MM/dd/yyyy hh:mm a' }} }</span>
               <div class="foot-btns">
                 @if (c.canConfirmMatch) {
@@ -232,7 +232,7 @@ const SHORT_MODE: Record<string, string> = { Cash: 'CASH', Check: 'CHEQUE',PostD
       </section>
 
       @if (showPreview()) {
-        <section class="vq-prev">
+        <section class="vq-prev" data-guide="cl-vq-preview">
           <div class="prev-head">
             @if (col()?.bankLine) {
               <div class="prev-tabs">

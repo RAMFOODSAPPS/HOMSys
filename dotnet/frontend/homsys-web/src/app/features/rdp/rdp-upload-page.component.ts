@@ -41,11 +41,11 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
   template: `
     <p-tabs [(value)]="tab">
       <p-tablist>
-        <p-tab value="upload"><i class="pi pi-upload"></i> Upload</p-tab>
-        <p-tab value="history"><i class="pi pi-history"></i> Uploaded files</p-tab>
-        <p-tab value="lines"><i class="pi pi-table"></i> Sales lines</p-tab>
-        <p-tab value="rdps"><i class="pi pi-truck"></i> RDP list</p-tab>
-        <p-tab value="channels"><i class="pi pi-sitemap"></i> Channel mapping
+        <p-tab value="upload" data-guide="rdp-tab-upload"><i class="pi pi-upload"></i> Upload</p-tab>
+        <p-tab value="history" data-guide="rdp-tab-history"><i class="pi pi-history"></i> Uploaded files</p-tab>
+        <p-tab value="lines" data-guide="rdp-tab-lines"><i class="pi pi-table"></i> Sales lines</p-tab>
+        <p-tab value="rdps" data-guide="rdp-tab-rdps"><i class="pi pi-truck"></i> RDP list</p-tab>
+        <p-tab value="channels" data-guide="rdp-tab-channels"><i class="pi pi-sitemap"></i> Channel mapping
           @if (channels()?.unmapped?.length) { <p-tag severity="warn" [value]="'' + channels()!.unmapped.length" /> }
         </p-tab>
       </p-tablist>
@@ -53,21 +53,21 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
         <!-- ── Upload ── -->
         <p-tabpanel value="upload">
           <div class="row">
-            <label>RDP
+            <label data-guide="rdp-pick">RDP
               <p-select [options]="rdpOptions()" [(ngModel)]="pickedRdp" optionLabel="label" optionValue="id" [filter]="true"
                 filterBy="label" [showClear]="true" placeholder="From the file's RDP CUSTKEY column" styleClass="rdp-sel"
                 (onChange)="preview.set(null)" />
             </label>
             <input #fileInput type="file" accept=".xlsx,.xlsb,.xls,.csv" hidden (change)="choose(fileInput)" />
-            <p-button icon="pi pi-file-excel" [label]="file() ? file()!.name : 'Choose file…'" severity="secondary" (onClick)="fileInput.click()" />
-            <p-button icon="pi pi-search" label="Preview" [disabled]="!file() || busy()" [loading]="busy() && !preview()" (onClick)="runPreview()" />
+            <p-button data-guide="rdp-file" icon="pi pi-file-excel" [label]="file() ? file()!.name : 'Choose file…'" severity="secondary" (onClick)="fileInput.click()" />
+            <p-button data-guide="rdp-preview-btn" icon="pi pi-search" label="Preview" [disabled]="!file() || busy()" [loading]="busy() && !preview()" (onClick)="runPreview()" />
           </div>
           <p class="hint">Use the TMG template (sheet “Template- Raw Data RDP STT”), or the RDP's own export — the columns are found by
             their headers. Pick the RDP when the file has no RDP CUSTKEY or distributor column. Uploading a month again replaces that distributor's month —
             always send the <b>complete</b> month.</p>
 
           @if (preview(); as p) {
-            <div class="kpis">
+            <div class="kpis" data-guide="rdp-preview">
               <div><span>Lines</span><b>{{ p.lines | number }}</b></div>
               <div><span>Accounts</span><b>{{ p.accounts | number }}</b></div>
               <div><span>Net amount</span><b>₱{{ p.netAmount | number:'1.2-2' }}</b></div>
@@ -92,7 +92,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
                     <td class="num">{{ d.existingLines ? (d.existingLines | number) + ' lines' : '—' }}</td></tr>
               </ng-template>
             </p-table>
-            <ul class="warns">
+            <ul class="warns" data-guide="rdp-warnings">
               @if (p.unknownSkus.length) {
                 <li><i class="pi pi-exclamation-triangle"></i> {{ p.unknownSkus.length }} SKU code(s) are not in the RAM SKU list
                   (shown as UNTAGGED): {{ codes(p.unknownSkus) }}</li>
@@ -107,7 +107,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
               @if (p.blankRowsSkipped) { <li><i class="pi pi-info-circle"></i> {{ p.blankRowsSkipped | number }} empty row(s) skipped.</li> }
               @for (n of p.notes; track $index) { <li><i class="pi pi-info-circle"></i> {{ n }}</li> }
             </ul>
-            <p-button icon="pi pi-check" label="Import" [disabled]="p.errorCount > 0 || !p.lines || busy()" [loading]="busy()" (onClick)="runImport()" />
+            <p-button data-guide="rdp-import" icon="pi pi-check" label="Import" [disabled]="p.errorCount > 0 || !p.lines || busy()" [loading]="busy()" (onClick)="runImport()" />
           }
         </p-tabpanel>
 

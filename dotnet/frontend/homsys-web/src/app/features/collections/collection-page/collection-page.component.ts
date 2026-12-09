@@ -18,8 +18,6 @@ import { TooltipModule } from 'primeng/tooltip';
 import { CheckboxModule } from 'primeng/checkbox';
 import { MessageService } from 'primeng/api';
 import { GlobalToolbarService } from '../../../core/services/global-toolbar.service';
-import { GuideService } from '../../../core/services/guide.service';
-import { COLLECTION_GUIDE, COLLECTION_GUIDE_STEPS } from './collection-guide';
 import { TabBarService } from '../../../core/services/tab-bar.service';
 import { CollectionService } from '../../../core/services/collection.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -72,10 +70,7 @@ const NEW_KEY = '/collections';
       <header class="rv-header">
         <div class="rv-header-in">
           <div class="rv-titles">
-            <div class="crumb">Collections / Receipts
-              <button type="button" class="guide-btn" data-guide="col-guide" (click)="showGuide()" pTooltip="Step-by-step guide to this page" tooltipPosition="bottom">
-                <i class="pi pi-question-circle"></i> Guide</button>
-            </div>
+            <div class="crumb">Collections / Receipts</div>
             <div class="rv-title-row">
               @if (col(); as c) {
                 <h1>{{ c.receiptType }} {{ c.receiptNo }} <span class="dot-sep">·</span> {{ c.siteName }}</h1>
@@ -766,9 +761,6 @@ export class CollectionPageComponent implements OnInit, OnDestroy {
 
   /** Finance (verify / manage only) opens saved collections here but never creates one. */
   protected readonly canEncode = this.auth.isAdmin() || this.auth.hasPermission('collections-encode');
-  private tour = inject(GuideService);
-  /** Replay the first-time guide (Guide button). */
-  protected showGuide() { this.tour.start(COLLECTION_GUIDE, COLLECTION_GUIDE_STEPS); }
   /** Custodian Verifier: may start a Remittance Advice instead of a CR. */
   protected readonly canEncodeRa = this.auth.isAdmin() || this.auth.hasPermission('collections-ra-encode');
   protected readOnly = computed(() => this.col() ? !this.col()!.canEdit : !this.canEncode);
@@ -848,8 +840,6 @@ export class CollectionPageComponent implements OnInit, OnDestroy {
     this.navSub = this.router.events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(() => this.handleNavState());
     this.tabBar.registerDirtyChecker(NEW_KEY, () => this.isNewDirty());
     this.syncToolbar();
-    // First-time guide: starts by itself for an encoder opening a new receipt, until finished or skipped.
-    if (this.canEncode && !(history.state as Record<string, unknown>)?.['collectionId']) void this.tour.autoStart(COLLECTION_GUIDE, COLLECTION_GUIDE_STEPS);
   }
 
   ngOnDestroy() {

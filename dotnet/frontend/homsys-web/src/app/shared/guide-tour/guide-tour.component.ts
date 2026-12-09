@@ -1,5 +1,6 @@
 import { Component, HostListener, OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import { GuideService, GuideStep } from '../../core/services/guide.service';
+import { ALL_GUIDES } from '../../core/guides';
 
 interface Box { top: number; left: number; width: number; height: number; }
 
@@ -90,6 +91,7 @@ export class GuideTourComponent implements OnDestroy {
     effect(() => { const s = this.step(); if (s) this.show(s); });
     // Pages scroll inside their own container, and scroll events don't bubble: listen in the capture phase.
     document.addEventListener('scroll', this.onAnyScroll, true);
+    this.guide.register(ALL_GUIDES);
   }
 
   private onAnyScroll = () => { if (this.guide.active()) this.measure(); };
@@ -115,14 +117,14 @@ export class GuideTourComponent implements OnDestroy {
   private go(i: number, dir: 1 | -1) {
     // An optional step whose element is not on the page is passed over in the direction of travel.
     const steps = this.steps();
-    while (i >= 0 && i < steps.length && steps[i].optional && !this.find(steps[i].target)) i += dir;
+    while (i >= 0 && i < steps.length && steps[i].optional && !this.find(steps[i])) i += dir;
     if (i >= steps.length) { this.guide.finish(); return; }
     if (i < 0) return;
     this.index.set(i);
   }
 
   private show(s: GuideStep) {
-    this.el = this.find(s.target);
+    this.el = this.find(s);
     this.box.set(null);
     if (!this.el) { if (s.optional && !this.last()) { this.go(this.index() + 1, 1); } return; }
     this.el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
@@ -140,9 +142,12 @@ export class GuideTourComponent implements OnDestroy {
     });
   }
 
-  private find(target?: string): Element | null {
-    if (!target) return null;
-    for (const el of Array.from(document.querySelectorAll(`[data-guide="${target}"]`))) {
+  private find(s?: GuideStep): Element | null {
+    const q = s?.target ? `[data-guide="${s.target}"]` : s?.selector;
+    if (!q) return null;
+    let all: Element[];
+    try { all = Array.from(document.querySelectorAll(q)); } catch { return null; } // bad selector
+    for (const el of all) {
       const r = el.getBoundingClientRect();
       if (r.width > 0 || r.height > 0) return el;
     }

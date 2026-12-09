@@ -34,7 +34,7 @@ interface ModuleView { def: AuthModule; pages: PermView[]; actions: PermView[]; 
   // Styles: the .az-* classes in styles.scss (kept out of the component for the 8 kB style budget).
   template: `
     <div class="az">
-      <div class="az-tabs">
+      <div class="az-tabs" data-guide="adm-az-tabs">
         <button type="button" [class.on]="tab() === 'role'" (click)="tab.set('role')"><i class="pi pi-shield"></i> By Role</button>
         <button type="button" [class.on]="tab() === 'user'" (click)="openUserTab()"><i class="pi pi-user"></i> By User</button>
       </div>
@@ -44,7 +44,7 @@ interface ModuleView { def: AuthModule; pages: PermView[]; actions: PermView[]; 
       } @else {
         <div class="az-grid">
           <!-- Left: roles or users -->
-          <aside class="az-col az-list">
+          <aside class="az-col az-list" data-guide="adm-az-list">
             @if (tab() === 'role') {
               <div class="az-col-title"><i class="pi pi-shield"></i> Roles</div>
               @for (r of roles(); track r.id) {
@@ -74,7 +74,7 @@ interface ModuleView { def: AuthModule; pages: PermView[]; actions: PermView[]; 
           </aside>
 
           <!-- Middle: modules -->
-          <nav class="az-col az-pages">
+          <nav class="az-col az-pages" data-guide="adm-az-modules">
             <div class="az-col-title"><i class="pi pi-file"></i> Pages</div>
             <button type="button" class="az-page" [class.on]="moduleKey() === null" (click)="moduleKey.set(null)">
               <i class="pi pi-th-large"></i> All Permissions
@@ -95,7 +95,7 @@ interface ModuleView { def: AuthModule; pages: PermView[]; actions: PermView[]; 
                     <h2><i class="pi" [class]="roleIcon(r.name)"></i> {{ r.name }}</h2>
                     <p>{{ r.description || 'No description.' }} · {{ r.ids.size }} of {{ permissions().length }} permissions</p>
                   </div>
-                  <div class="az-head-actions">
+                  <div class="az-head-actions" data-guide="adm-az-save">
                     <p-button label="Discard" severity="secondary" [text]="true" [disabled]="!isDirty(r)" (onClick)="discard(r)" />
                     <p-button label="Save" icon="pi pi-check" [loading]="r.saving" [disabled]="!isDirty(r)" (onClick)="save(r)" />
                   </div>
@@ -119,7 +119,7 @@ interface ModuleView { def: AuthModule; pages: PermView[]; actions: PermView[]; 
               }
             }
 
-            <div class="az-table">
+            <div class="az-table" data-guide="adm-az-perms">
               <div class="az-row az-th">
                 <span>Permission</span>
                 <span class="c">{{ tab() === 'role' ? 'Access' : 'Has access' }}</span>
@@ -130,7 +130,7 @@ interface ModuleView { def: AuthModule; pages: PermView[]; actions: PermView[]; 
                   <div class="az-group">
                     <span><i class="pi" [class]="mv.def.icon"></i> {{ mv.def.label }}</span>
                     @if (tab() === 'role' && role(); as r) {
-                      <button type="button" class="az-link" (click)="setAll(r, mv.pages, !allOn(r, mv.pages))">
+                      <button type="button" class="az-link" data-guide="adm-az-selectall" (click)="setAll(r, mv.pages, !allOn(r, mv.pages))">
                         {{ allOn(r, mv.pages) ? 'Clear all' : 'Select all' }}
                       </button>
                     }
@@ -167,7 +167,7 @@ interface ModuleView { def: AuthModule; pages: PermView[]; actions: PermView[]; 
           </section>
 
           <!-- Right: feature switches inside pages -->
-          <aside class="az-col az-actions">
+          <aside class="az-col az-actions" data-guide="adm-az-actions">
             <div class="az-col-title"><i class="pi pi-bolt"></i> Actions</div>
             @for (mv of shownModules(); track mv.def.key) {
               @for (a of mv.actions; track a.perm.id) {

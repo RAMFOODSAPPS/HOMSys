@@ -42,7 +42,7 @@ import { SiteTypeDto } from '../../../core/models/site-type.model';
 
       <form [formGroup]="form" (ngSubmit)="onSubmit()" autocomplete="off">
 
-        <div class="field-row">
+        <div class="field-row" data-guide="adm-stype-name">
           <div class="field">
             <label>Site Type Name @if (!selectedSiteType()) { <span class="required-star">*</span> }</label>
             @if (selectedSiteType()) {
@@ -61,14 +61,14 @@ import { SiteTypeDto } from '../../../core/models/site-type.model';
           </div>
         </div>
 
-        <div class="field">
+        <div class="field" data-guide="adm-stype-desc">
           <label>Description <span class="optional-label">(optional)</span></label>
           <textarea pTextarea formControlName="description" class="w-full" rows="2"
             autoResize="true" placeholder="Brief description of this site type"></textarea>
         </div>
 
         @if (selectedSiteType()) {
-          <div class="field-inline">
+          <div class="field-inline" data-guide="adm-stype-active">
             <label>Active</label>
             <p-toggleswitch formControlName="isActive" />
           </div>
@@ -76,7 +76,7 @@ import { SiteTypeDto } from '../../../core/models/site-type.model';
 
         <p-divider />
 
-        <div class="form-actions">
+        <div class="form-actions" data-guide="adm-stype-actions">
           @if (selectedSiteType()) {
             <p-button label="Cancel" [text]="true" severity="secondary" (onClick)="clearSelection()" />
           }

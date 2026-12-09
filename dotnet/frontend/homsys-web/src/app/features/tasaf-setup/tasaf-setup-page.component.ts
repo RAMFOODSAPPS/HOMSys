@@ -78,20 +78,20 @@ interface RuleCell { mode: 'none' | 'always' | 'over'; amount: number | null; }
     </app-find-panel>
 
     <div class="setup">
-      <nav class="masters">
+      <nav class="masters" data-guide="tsf-setup-lists">
         @for (m of metas(); track m.key) {
           <button type="button" class="master-btn" [class.active]="m.key === current()?.key" (click)="selectMaster(m)">
             {{ m.label }}
           </button>
         }
         @if (metas().length && !only) {
-          <button type="button" class="master-btn matrix-btn" [class.active]="rulesMode()" (click)="selectRules()">
+          <button type="button" class="master-btn matrix-btn" data-guide="tsf-setup-rules" [class.active]="rulesMode()" (click)="selectRules()">
             <i class="pi pi-sliders-h"></i> Approval Rules
           </button>
-          <button type="button" class="master-btn" [class.active]="matrixMode()" (click)="selectMatrix()">
+          <button type="button" class="master-btn" data-guide="tsf-setup-matrix" [class.active]="matrixMode()" (click)="selectMatrix()">
             <i class="pi pi-sitemap"></i> Approval Matrix
           </button>
-          <button type="button" class="master-btn" [class.active]="numberingMode()" (click)="selectNumbering()">
+          <button type="button" class="master-btn" data-guide="tsf-setup-numbering" [class.active]="numberingMode()" (click)="selectNumbering()">
             <i class="pi pi-hashtag"></i> Numbering
           </button>
         }
@@ -221,11 +221,11 @@ interface RuleCell { mode: 'none' | 'always' | 'over'; amount: number | null; }
             <p-message severity="info" styleClass="w-full mb-2"
               text="One approval matrix per type. Link each Program Type to its Approval Type, then set the roles in Approval Rules." />
           }
-          <div class="inactive-toggle">
+          <div class="inactive-toggle" data-guide="tsf-setup-inactive">
             <p-toggleswitch inputId="showInactive" [ngModel]="statusFilter() !== 'active'" (ngModelChange)="statusFilter.set($event ? 'all' : 'active')" />
             <label for="showInactive">Show inactive</label>
           </div>
-          <p-table [value]="filteredRows()" [loading]="loading()" [paginator]="true" [rows]="15"
+          <p-table data-guide="tsf-setup-table" [value]="filteredRows()" [loading]="loading()" [paginator]="true" [rows]="15"
             [rowsPerPageOptions]="[15, 30, 50]" [(selection)]="selected" selectionMode="single" dataKey="id"
             (onRowSelect)="noSelection.set(false)" (onRowUnselect)="noSelection.set(true)" styleClass="p-datatable-sm">
             <ng-template pTemplate="header">

@@ -45,7 +45,7 @@ import { CompanyDto } from '../../../core/models/company.model';
 
       <form [formGroup]="form" (ngSubmit)="onSubmit()" autocomplete="off">
 
-        <div class="field-row">
+        <div class="field-row" data-guide="adm-dept-name">
           <div class="field">
             <label>Department Name @if (!selectedDepartment()) { <span class="required-star">*</span> }</label>
             @if (selectedDepartment()) {
@@ -64,7 +64,7 @@ import { CompanyDto } from '../../../core/models/company.model';
           </div>
         </div>
 
-        <div class="field">
+        <div class="field" data-guide="adm-dept-company">
           <label>Company <span class="required-star">*</span></label>
           <p-select
             formControlName="companyId"
@@ -81,14 +81,14 @@ import { CompanyDto } from '../../../core/models/company.model';
           }
         </div>
 
-        <div class="field">
+        <div class="field" data-guide="adm-dept-desc">
           <label>Description <span class="optional-label">(optional)</span></label>
           <textarea pTextarea formControlName="description" class="w-full" rows="2"
             autoResize="true" placeholder="Brief description of this department"></textarea>
         </div>
 
         @if (selectedDepartment()) {
-          <div class="field-inline">
+          <div class="field-inline" data-guide="adm-dept-active">
             <label>Active</label>
             <p-toggleswitch formControlName="isActive" />
           </div>
@@ -96,7 +96,7 @@ import { CompanyDto } from '../../../core/models/company.model';
 
         <p-divider />
 
-        <div class="form-actions">
+        <div class="form-actions" data-guide="adm-dept-actions">
           @if (selectedDepartment()) {
             <p-button label="Cancel" [text]="true" severity="secondary" (onClick)="clearSelection()" />
           }

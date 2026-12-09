@@ -32,14 +32,14 @@ type StageFilter = 'open' | 'ForCnc' | 'ForFinance' | 'Approved' | 'Rejected' | 
       <div class="pdcm-sub">RA lines escalated to be paid despite their check. CNC Manager approves first, then the Finance Manager;
         the final approval accepts them (each applies at most its Expected amt.; the rest stays unapplied on the CR).</div>
     </div>
-    <div class="pdcm-head-acts">
+    <div class="pdcm-head-acts" data-guide="cl-raj-stages">
       @for (f of filters; track f.v) {
         <button type="button" class="pdcm-btn" [class.primary]="stage() === f.v" (click)="stage.set(f.v); load()">{{ f.label }}</button>
       }
     </div>
   </div>
 
-  <div class="pdcm-panel">
+  <div class="pdcm-panel" data-guide="cl-raj-table">
     <div class="tw">
       <table class="t">
         <thead><tr>
