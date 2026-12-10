@@ -52,9 +52,12 @@ export const AUTH_MODULES: AuthModule[] = [
       { key: 'tasaf-masters', icon: 'pi-cog',        pages: ['TASAF Setup', 'Product Categories'] },
       { key: 'tpar',          icon: 'pi-receipt',    pages: ['New TPAR', 'TPAR List'] },
       { key: 'tasaf-dashboard', icon: 'pi-chart-bar', pages: ['TASAF Dashboard'] },
+      { key: 'tasaf-budget-view', icon: 'pi-chart-bar', pages: ['TASAF Dashboard'] },
     ],
     actions: [
       { key: 'tasaf-view-all', icon: 'pi-eye' },
+      { key: 'tasaf-budget-edit', icon: 'pi-pencil' },
+      { key: 'tasaf-budget-approve', icon: 'pi-verified' },
     ],
   },
   {

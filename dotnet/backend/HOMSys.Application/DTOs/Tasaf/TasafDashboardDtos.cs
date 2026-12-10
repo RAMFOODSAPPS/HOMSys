@@ -6,8 +6,16 @@ public class TasafDashboardDto
     public int Year { get; set; }
     /// <summary>Years with TASAFs or budgets (plus this year), newest first.</summary>
     public List<int> Years { get; set; } = [];
-    /// <summary>May enter budgets (tasaf-masters).</summary>
+    /// <summary>May enter budget changes and assign KAMs' accounts (Admin / tasaf-budget-edit = TMM).</summary>
     public bool CanEditBudget { get; set; }
+    /// <summary>May approve / reject budget changes (Admin / tasaf-budget-approve = COO).</summary>
+    public bool CanApproveBudget { get; set; }
+    /// <summary>"full" (Admin / COO / TMM), "limited" (NSM totals, GKAM group(s), KAM accounts) or "none".</summary>
+    public string Scope { get; set; } = "full";
+    /// <summary>What a limited view shows, e.g. "Your accounts: SVI - Main".</summary>
+    public string ScopeNote { get; set; } = string.Empty;
+    /// <summary>The year's budget change waiting for approval (shown to full-view / entry / approval users only).</summary>
+    public TasafBudgetChangeDto? PendingChange { get; set; }
     public List<TasafDashboardRowDto> BySalesGroup { get; set; } = [];
     public List<TasafDashboardRowDto> ByChain { get; set; } = [];
 }
@@ -44,6 +52,8 @@ public class TasafDashboardRowDto
 public class SaveTasafBudgetsDto
 {
     public int Year { get; set; }
+    /// <summary>Why the budgets change (required): goes to the approver.</summary>
+    public string Reason { get; set; } = string.Empty;
     public List<TasafBudgetItemDto> Items { get; set; } = [];
 }
 
@@ -54,4 +64,62 @@ public class TasafBudgetItemDto
     public int? ChainId { get; set; }
     public int? AreaId { get; set; }
     public decimal? Amount { get; set; }
+}
+
+/// <summary>A budget change request (Pending → Approved / Rejected / Cancelled) and its lines.</summary>
+public class TasafBudgetChangeDto
+{
+    public int Id { get; set; }
+    public int Year { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public string Reason { get; set; } = string.Empty;
+    public string RequestedByName { get; set; } = string.Empty;
+    public DateTime RequestedAt { get; set; }
+    public string DecidedByName { get; set; } = string.Empty;
+    public DateTime? DecidedAt { get; set; }
+    public string DecisionComment { get; set; } = string.Empty;
+    public bool CanApprove { get; set; }
+    public bool CanCancel { get; set; }
+    public List<TasafBudgetChangeLineDto> Lines { get; set; } = [];
+}
+
+public class TasafBudgetChangeLineDto
+{
+    public string Label { get; set; } = string.Empty;
+    public decimal? OldAmount { get; set; }
+    public decimal? NewAmount { get; set; }
+}
+
+public class TasafBudgetDecisionDto
+{
+    public string? Comment { get; set; }
+}
+
+/// <summary>A budget line a KAM can be given: a sales group's chain, or an area of a group shown by area (LKA).</summary>
+public class TasafBudgetAccountDto
+{
+    public int SalesGroupId { get; set; }
+    public int? ChainId { get; set; }
+    public int? AreaId { get; set; }
+    public string Label { get; set; } = string.Empty;
+}
+
+/// <summary>A sales group user (KAM) and the accounts whose budget they see.</summary>
+public class TasafBudgetViewerDto
+{
+    public int UserId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string SalesGroups { get; set; } = string.Empty;
+    public List<TasafBudgetAccountDto> Accounts { get; set; } = [];
+}
+
+public class TasafBudgetAccessDto
+{
+    public List<TasafBudgetViewerDto> Users { get; set; } = [];
+    public List<TasafBudgetAccountDto> Options { get; set; } = [];
+}
+
+public class SaveTasafBudgetViewerDto
+{
+    public List<TasafBudgetAccountDto> Accounts { get; set; } = [];
 }

@@ -188,7 +188,7 @@ export class ModulebarComponent {
         { label: 'Post Evaluation', icon: 'pi pi-check-square', routerLink: '/tasafs/post-eval', permission: 'tasaf' },
         { label: 'New TPAR',    icon: 'pi pi-receipt',   routerLink: '/tpars',       permission: 'tpar' },
         { label: 'TPAR List',   icon: 'pi pi-list',      routerLink: '/tpars/list',  permission: 'tpar' },
-        { label: 'TASAF Dashboard', icon: 'pi pi-chart-bar', routerLink: '/tasaf-dashboard', permission: 'tasaf-dashboard' },
+        { label: 'TASAF Dashboard', icon: 'pi pi-chart-bar', routerLink: '/tasaf-dashboard', permission: ['tasaf-dashboard', 'tasaf-budget-view', 'tasaf-budget-edit', 'tasaf-budget-approve'] },
         { separator: true, permission: 'tasaf-masters' },
         { label: 'TASAF Setup', icon: 'pi pi-cog',       routerLink: '/tasaf-setup', permission: 'tasaf-masters' }
       ]

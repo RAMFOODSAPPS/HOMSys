@@ -30,12 +30,30 @@ export interface TasafDashboardRow {
 export interface TasafDashboard {
   year: number;
   years: number[];
+  /** Admin / TMM: enter budget changes (they go for approval) and assign KAMs' accounts. */
   canEditBudget: boolean;
+  /** Admin / COO: approve or reject budget changes. */
+  canApproveBudget: boolean;
+  /** full (Admin / COO / TMM), limited (NSM totals, GKAM groups, KAM accounts), none. */
+  scope: 'full' | 'limited' | 'none';
+  scopeNote: string;
+  pendingChange: TasafBudgetChange | null;
   bySalesGroup: TasafDashboardRow[];
   byChain: TasafDashboardRow[];
 }
 
 export interface TasafBudgetItem { salesGroupId: number; chainId: number | null; areaId: number | null; amount: number | null; }
+
+export interface TasafBudgetChange {
+  id: number; year: number; status: 'Pending' | 'Approved' | 'Rejected' | 'Cancelled'; reason: string;
+  requestedByName: string; requestedAt: string; decidedByName: string; decidedAt: string | null; decisionComment: string;
+  canApprove: boolean; canCancel: boolean;
+  lines: { label: string; oldAmount: number | null; newAmount: number | null }[];
+}
+
+export interface TasafBudgetAccount { salesGroupId: number; chainId: number | null; areaId: number | null; label: string; }
+export interface TasafBudgetViewer { userId: number; name: string; salesGroups: string; accounts: TasafBudgetAccount[]; }
+export interface TasafBudgetAccess { users: TasafBudgetViewer[]; options: TasafBudgetAccount[]; }
 
 /** TASAF Dashboard: approved annual budget vs TASAFs per sales group / account chain (permission `tasaf-dashboard`). */
 @Injectable({ providedIn: 'root' })
@@ -46,7 +64,18 @@ export class TasafDashboardService {
   get(year?: number | null) {
     return this.http.get<ApiResponse<TasafDashboard>>(this.base, { params: year ? { year } : {} });
   }
-  saveBudgets(year: number, items: TasafBudgetItem[]) {
-    return this.http.put<ApiResponse<unknown>>(`${this.base}/budgets`, { year, items });
+  /** Enters a budget change; it takes effect when approved. */
+  saveBudgets(year: number, reason: string, items: TasafBudgetItem[]) {
+    return this.http.put<ApiResponse<unknown>>(`${this.base}/budgets`, { year, reason, items });
+  }
+  changes(year: number) {
+    return this.http.get<ApiResponse<TasafBudgetChange[]>>(`${this.base}/changes`, { params: { year } });
+  }
+  approve(id: number, comment: string | null) { return this.http.post<ApiResponse<unknown>>(`${this.base}/changes/${id}/approve`, { comment }); }
+  reject(id: number, comment: string)        { return this.http.post<ApiResponse<unknown>>(`${this.base}/changes/${id}/reject`, { comment }); }
+  cancel(id: number)                         { return this.http.post<ApiResponse<unknown>>(`${this.base}/changes/${id}/cancel`, {}); }
+  access() { return this.http.get<ApiResponse<TasafBudgetAccess>>(`${this.base}/access`); }
+  saveAccess(userId: number, accounts: TasafBudgetAccount[]) {
+    return this.http.put<ApiResponse<unknown>>(`${this.base}/access/${userId}`, { accounts });
   }
 }

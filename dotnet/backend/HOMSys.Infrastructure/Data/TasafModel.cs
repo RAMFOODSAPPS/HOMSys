@@ -52,6 +52,28 @@ internal static class TasafModel
             e.HasOne(x => x.Chain).WithMany().HasForeignKey(x => x.ChainId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Area).WithMany().HasForeignKey(x => x.AreaId).OnDelete(DeleteBehavior.Restrict);
         });
+        mb.Entity<TasafBudgetChange>(e =>
+        {
+            e.Property(x => x.Status).HasMaxLength(20);
+            e.Property(x => x.Reason).HasMaxLength(500);
+            e.Property(x => x.RequestedByName).HasMaxLength(200);
+            e.Property(x => x.DecidedByName).HasMaxLength(200);
+            e.Property(x => x.DecisionComment).HasMaxLength(500);
+            e.HasIndex(x => new { x.Year, x.Status });
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.ChangeId).OnDelete(DeleteBehavior.Cascade);
+        });
+        mb.Entity<TasafBudgetChangeLine>(e =>
+        {
+            e.ToTable("TasafBudgetChangeLines");
+            e.Property(x => x.Label).HasMaxLength(200);
+            e.Property(x => x.OldAmount).HasPrecision(18, 2);
+            e.Property(x => x.NewAmount).HasPrecision(18, 2);
+        });
+        mb.Entity<TasafBudgetViewer>(e =>
+        {
+            e.HasIndex(x => new { x.UserId, x.SalesGroupId, x.ChainId, x.AreaId }).IsUnique().HasFilter(null);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
         mb.Entity<TasafChain>().Property(x => x.AreaNames).HasMaxLength(500);
         mb.Entity<TasafProductGroup>().Property(x => x.ExcludedSegments).HasMaxLength(1000);
         mb.Entity<TasafChain>()

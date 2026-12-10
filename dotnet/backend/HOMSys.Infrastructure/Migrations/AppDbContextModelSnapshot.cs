@@ -2533,6 +2533,27 @@ namespace HOMSys.Infrastructure.Migrations
                             Description = "CNC Manager: first approval of a Remittance Advice's \"Escalate for adjustment\" request (the Finance Manager signs second)",
                             Key = "collections-ra-adjust",
                             Name = "RA Adjustment Approval (CNC)"
+                        },
+                        new
+                        {
+                            Id = 34,
+                            Description = "Budget dashboard limited to one's own: NSM = every sales group's total only; GKAM = their sales group(s); KAM = the accounts assigned to them",
+                            Key = "tasaf-budget-view",
+                            Name = "TASAF Budget (own accounts)"
+                        },
+                        new
+                        {
+                            Id = 35,
+                            Description = "Enter / change TASAF budgets and assign KAMs' accounts; every change waits for approval (TMM)",
+                            Key = "tasaf-budget-edit",
+                            Name = "TASAF Budget Entry"
+                        },
+                        new
+                        {
+                            Id = 36,
+                            Description = "Approve or reject TASAF budget changes before they take effect (COO)",
+                            Key = "tasaf-budget-approve",
+                            Name = "TASAF Budget Approval"
                         });
                 });
 
@@ -4631,6 +4652,21 @@ namespace HOMSys.Infrastructure.Migrations
                         {
                             RoleId = 1,
                             PermissionId = 33
+                        },
+                        new
+                        {
+                            RoleId = 1,
+                            PermissionId = 34
+                        },
+                        new
+                        {
+                            RoleId = 1,
+                            PermissionId = 35
+                        },
+                        new
+                        {
+                            RoleId = 1,
+                            PermissionId = 36
                         });
                 });
 
@@ -6789,6 +6825,129 @@ namespace HOMSys.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("TasafBudgets");
+                });
+
+            modelBuilder.Entity("HOMSys.Domain.Entities.TasafBudgetChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DecidedByName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("DecidedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DecisionComment")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RequestedByName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("RequestedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Year", "Status");
+
+                    b.ToTable("TasafBudgetChanges");
+                });
+
+            modelBuilder.Entity("HOMSys.Domain.Entities.TasafBudgetChangeLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AreaId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ChainId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ChangeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<decimal?>("NewAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("OldAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("SalesGroupId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChangeId");
+
+                    b.ToTable("TasafBudgetChangeLines", (string)null);
+                });
+
+            modelBuilder.Entity("HOMSys.Domain.Entities.TasafBudgetViewer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AreaId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ChainId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SalesGroupId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "SalesGroupId", "ChainId", "AreaId")
+                        .IsUnique();
+
+                    b.ToTable("TasafBudgetViewers");
                 });
 
             modelBuilder.Entity("HOMSys.Domain.Entities.TasafChain", b =>
@@ -10543,6 +10702,26 @@ namespace HOMSys.Infrastructure.Migrations
                     b.Navigation("SalesGroup");
                 });
 
+            modelBuilder.Entity("HOMSys.Domain.Entities.TasafBudgetChangeLine", b =>
+                {
+                    b.HasOne("HOMSys.Domain.Entities.TasafBudgetChange", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("ChangeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HOMSys.Domain.Entities.TasafBudgetViewer", b =>
+                {
+                    b.HasOne("HOMSys.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("HOMSys.Domain.Entities.TasafChain", b =>
                 {
                     b.HasOne("HOMSys.Domain.Entities.TasafSalesGroup", "SalesGroup")
@@ -11010,6 +11189,11 @@ namespace HOMSys.Infrastructure.Migrations
                     b.Navigation("Tpars");
 
                     b.Navigation("Worksheets");
+                });
+
+            modelBuilder.Entity("HOMSys.Domain.Entities.TasafBudgetChange", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("HOMSys.Domain.Entities.TasafDeal", b =>

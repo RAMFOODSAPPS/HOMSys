@@ -73,7 +73,9 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy("rdp-uba", p => p.RequireClaim("permission", "rdp-uba"))
     .AddPolicy("rdp-upload", p => p.RequireClaim("permission", "rdp-upload"))
     .AddPolicy("tpar", p => p.RequireClaim("permission", "tpar"))
-    .AddPolicy("tasaf-dashboard", p => p.RequireClaim("permission", "tasaf-dashboard"));
+    .AddPolicy("tasaf-dashboard", p => p.RequireClaim("permission", "tasaf-dashboard"))
+    // Budget dashboard: full view (31), own accounts / totals (34), budget entry (35), budget approval (36).
+    .AddPolicy("tasaf-budget", p => p.RequireClaim("permission", "tasaf-dashboard", "tasaf-budget-view", "tasaf-budget-edit", "tasaf-budget-approve"));
 
 // CORS — allow specific origins and credentials (required for HttpOnly cookie)
 builder.Services.AddCors(options =>

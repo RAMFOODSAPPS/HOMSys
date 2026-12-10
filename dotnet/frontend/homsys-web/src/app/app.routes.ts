@@ -203,7 +203,7 @@ export const routes: Routes = [
       },
       {
         path: 'tasaf-dashboard',
-        data: { permission: 'tasaf-dashboard' },
+        data: { permission: ['tasaf-dashboard', 'tasaf-budget-view', 'tasaf-budget-edit', 'tasaf-budget-approve'] },
         loadComponent: () =>
           import('./features/tasaf-dashboard/tasaf-dashboard-page.component').then(m => m.TasafDashboardPageComponent)
       }

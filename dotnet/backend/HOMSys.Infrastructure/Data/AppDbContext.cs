@@ -136,6 +136,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<TasafAction> TasafActions => Set<TasafAction>();
     public DbSet<TasafTpar> TasafTpars => Set<TasafTpar>();
     public DbSet<TasafBudget> TasafBudgets => Set<TasafBudget>();
+    public DbSet<TasafBudgetChange> TasafBudgetChanges => Set<TasafBudgetChange>();
+    public DbSet<TasafBudgetViewer> TasafBudgetViewers => Set<TasafBudgetViewer>();
     public DbSet<TasafPostEval> TasafPostEvals => Set<TasafPostEval>();
     public DbSet<TasafPostEvalLine> TasafPostEvalLines => Set<TasafPostEvalLine>();
     public DbSet<TasafPostEvalStep> TasafPostEvalSteps => Set<TasafPostEvalStep>();
@@ -348,7 +350,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             new Permission { Id = 30, Key = "tpar", Name = "TPAR Encoding", Description = "Enter TPARs (Trade Promo Analysis Reports) against Approved TASAFs" },
             new Permission { Id = 31, Key = "tasaf-dashboard", Name = "TASAF Dashboard", Description = "Budget dashboard: approved annual budget vs TASAFs created / approved / completed per sales group and account chain" },
             new Permission { Id = 32, Key = "collections-view", Name = "Collection Viewing", Description = "View-only: open every branch's collections and their attached files (CNC Viewer); changes nothing" },
-            new Permission { Id = 33, Key = "collections-ra-adjust", Name = "RA Adjustment Approval (CNC)", Description = "CNC Manager: first approval of a Remittance Advice's \"Escalate for adjustment\" request (the Finance Manager signs second)" }
+            new Permission { Id = 33, Key = "collections-ra-adjust", Name = "RA Adjustment Approval (CNC)", Description = "CNC Manager: first approval of a Remittance Advice's \"Escalate for adjustment\" request (the Finance Manager signs second)" },
+            new Permission { Id = 34, Key = "tasaf-budget-view", Name = "TASAF Budget (own accounts)", Description = "Budget dashboard limited to one's own: NSM = every sales group's total only; GKAM = their sales group(s); KAM = the accounts assigned to them" },
+            new Permission { Id = 35, Key = "tasaf-budget-edit", Name = "TASAF Budget Entry", Description = "Enter / change TASAF budgets and assign KAMs' accounts; every change waits for approval (TMM)" },
+            new Permission { Id = 36, Key = "tasaf-budget-approve", Name = "TASAF Budget Approval", Description = "Approve or reject TASAF budget changes before they take effect (COO)" }
         );
 
         // Admin gets all permissions by default
@@ -385,7 +390,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             new RolePermission { RoleId = 1, PermissionId = 30 },
             new RolePermission { RoleId = 1, PermissionId = 31 },
             new RolePermission { RoleId = 1, PermissionId = 32 },
-            new RolePermission { RoleId = 1, PermissionId = 33 }
+            new RolePermission { RoleId = 1, PermissionId = 33 },
+            new RolePermission { RoleId = 1, PermissionId = 34 },
+            new RolePermission { RoleId = 1, PermissionId = 35 },
+            new RolePermission { RoleId = 1, PermissionId = 36 }
         );
 
         // Seed default admin user (password: Admin@1234)
