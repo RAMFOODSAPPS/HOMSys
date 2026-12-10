@@ -3,8 +3,8 @@ import { GuideEntry, GuideStep } from '../services/guide.service';
 /** First-time guides of the Sales & master-data pages (user 2026-12-09). Targets = the pages' `sal-` data-guide
  *  attributes plus the page toolbar's `toolbar-<action>`. */
 
-const AGAIN: GuideStep = { target: 'topbar-guide', title: 'Need it again?',
-  text: 'Click Guide (top right, next to the bell) any time to replay this walkthrough.' };
+const AGAIN: GuideStep = { target: 'page-guide', title: 'Need it again?',
+  text: 'Click Guide (right end of the toolbar above the page) any time to replay this walkthrough.' };
 
 const HOME: GuideStep[] = [
   { title: 'Welcome to HOMSys',

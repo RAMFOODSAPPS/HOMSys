@@ -6,8 +6,8 @@ import { GuideEntry, GuideStep } from '../services/guide.service';
  * page toolbar's `toolbar-<action>`.
  */
 
-const LAST: GuideStep = { target: 'topbar-guide', title: 'Need it again?',
-  text: 'Click Guide (top right, next to the bell) any time to replay this walkthrough.' };
+const LAST: GuideStep = { target: 'page-guide', title: 'Need it again?',
+  text: 'Click Guide (right end of the toolbar above the page) any time to replay this walkthrough.' };
 
 /** Shared toolbar steps of the master-data list pages (all have Search, Add, Export; most have Import). */
 function listSteps(o: { what: string; one: string; table: string; tableText: string; importText?: string }): GuideStep[] {

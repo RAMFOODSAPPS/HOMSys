@@ -9,13 +9,14 @@ import { DividerModule } from 'primeng/divider';
 import { MenuModule } from 'primeng/menu';
 import { MenuItem } from 'primeng/api';
 import { GlobalToolbarService } from '../../core/services/global-toolbar.service';
+import { GuideService } from '../../core/services/guide.service';
 
 @Component({
   selector: 'app-page-toolbar',
   standalone: true,
   imports: [FormsModule, ButtonModule, InputTextModule, IconFieldModule, InputIconModule, TooltipModule, DividerModule, MenuModule],
   template: `
-    @if (hasAnyAction()) {
+    @if (hasAnyAction() || guide.pageGuide()) {
       <div class="page-toolbar">
 
         <!-- CRUD actions -->
@@ -224,6 +225,14 @@ import { GlobalToolbarService } from '../../core/services/global-toolbar.service
           </div>
         }
 
+        <!-- Step-by-step guide of this page (core/guides), right end -->
+        @if (guide.pageGuide()) {
+          <button type="button" class="page-guide-btn" data-guide="page-guide" (click)="guide.startPage()"
+            pTooltip="Step-by-step guide to this page" tooltipPosition="bottom" aria-label="Guide to this page">
+            <i class="pi pi-question-circle"></i><span>Guide</span>
+          </button>
+        }
+
       </div>
     }
   `,
@@ -257,6 +266,11 @@ import { GlobalToolbarService } from '../../core/services/global-toolbar.service
     .word-first { order: -1; }
 
     .view-switch { margin-left: auto; }
+    .page-guide-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; padding: 4px 12px;
+      border: 1px solid #800000; border-radius: 999px; background: #fff; color: #800000; font-size: 12.5px;
+      font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .page-guide-btn:hover { background: #800000; color: #fff; }
+    .view-switch + .page-guide-btn { margin-left: 0.5rem; }
 
     .search-group {
       display: flex;
@@ -319,6 +333,7 @@ import { GlobalToolbarService } from '../../core/services/global-toolbar.service
 })
 export class PageToolbarComponent {
   protected toolbar = inject(GlobalToolbarService);
+  protected guide = inject(GuideService);
 
   protected searchTerm = '';
 

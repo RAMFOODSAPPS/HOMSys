@@ -2,8 +2,8 @@ import { GuideEntry, GuideStep } from '../services/guide.service';
 
 /** First-time guides of the Data Analytics & RDP pages (user 2026-12-09). Targets = the pages' `anl-` / `rdp-` data-guide attributes. */
 
-const AGAIN: GuideStep = { target: 'topbar-guide', title: 'Need it again?',
-  text: 'Click Guide (top right, next to the bell) any time to replay this walkthrough.' };
+const AGAIN: GuideStep = { target: 'page-guide', title: 'Need it again?',
+  text: 'Click Guide (right end of the toolbar above the page) any time to replay this walkthrough.' };
 
 const LIBRARY: GuideStep[] = [
   { title: 'Welcome to Data Analytics',

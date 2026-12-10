@@ -6,7 +6,7 @@ export const TASAF_GUIDE = 'tasaf-entry';
 /** First-time guide of the TASAF form (user 2026-12-09). Targets = `tasaf-<layout key>` on each form cell. */
 export const TASAF_GUIDE_STEPS: GuideStep[] = [
   { title: 'Welcome to TASAF',
-    text: 'The Trade Activity Spend Approval Form asks approval for a trade activity and its budget.\n\nYou fill it in and submit it; the approvers sign one after the other. Once Approved, its deal code goes to the branches (BMS) and the TPARs are filed against it.\n\nUse Next / Back (or the arrow keys). Replay any time with the Guide button at the top right (next to the bell).' },
+    text: 'The Trade Activity Spend Approval Form asks approval for a trade activity and its budget.\n\nYou fill it in and submit it; the approvers sign one after the other. Once Approved, its deal code goes to the branches (BMS) and the TPARs are filed against it.\n\nUse Next / Back (or the arrow keys). Replay any time with the Guide button at the right end of the toolbar above the page.' },
   { target: 'tasaf-title', optional: true, title: 'Activity Title',
     text: 'A short name for the activity, e.g. "SVI Christmas Price-Off – Tomato Sauce".' },
   { target: 'tasaf-start', optional: true, title: 'Program dates',
@@ -43,6 +43,6 @@ export const TASAF_GUIDE_STEPS: GuideStep[] = [
     text: 'Save keeps it as a Draft you can still change. The Document No. (e.g. 2026-NKA-ER-05) is assigned on the first save that has a Sales Group.' },
   { target: 'toolbar-submit', optional: true, title: 'Submit for approval',
     text: 'When everything is filled in, Submit. The approvers sign in order (GKAM, NSM, TMM, NSD, COO, depending on the amount) and get an email to review. If one returns it, it comes back to you to fix and submit again.' },
-  { target: 'topbar-guide', title: 'Need it again?',
+  { target: 'page-guide', title: 'Need it again?',
     text: 'Click Guide any time to replay this walkthrough. You\'re ready to file your first TASAF.' },
 ];

@@ -3,12 +3,12 @@ import { GuideEntry, GuideStep } from '../services/guide.service';
 /**
  * First-time guides of the TASAF module pages (user 2026-12-09: "add to all modules that guide"). The TASAF form itself
  * (/tasafs) has its own steps file (features/tasafs/tasaf-page/tasaf-guide.ts). Targets = `data-guide="tsf-…"` on the
- * pages, `toolbar-<action>` on the page toolbar, `topbar-guide` on the topbar.
+ * pages, `toolbar-<action>` on the page toolbar, `page-guide` (Guide button) on the page toolbar.
  */
 
 const AGAIN: GuideStep = {
-  target: 'topbar-guide', title: 'Need it again?',
-  text: 'Click Guide (top right, next to the bell) any time to replay this walkthrough.',
+  target: 'page-guide', title: 'Need it again?',
+  text: 'Click Guide (right end of the toolbar above the page) any time to replay this walkthrough.',
 };
 
 // ── TASAF List (/tasafs/list) ──

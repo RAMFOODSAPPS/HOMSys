@@ -6,7 +6,7 @@ export const COLLECTION_GUIDE = 'collection-entry';
 /** First-time guide of the Collections receipt page (user 2026-12-09). Targets = the page's data-guide attributes. */
 export const COLLECTION_GUIDE_STEPS: GuideStep[] = [
   { title: 'Welcome to Collections',
-    text: 'This short guide shows how to encode a customer payment, from the receipt to the invoices it pays.\n\nUse Next / Back (or the arrow keys). You can replay it any time with the Guide button at the top right (next to the bell).' },
+    text: 'This short guide shows how to encode a customer payment, from the receipt to the invoices it pays.\n\nUse Next / Back (or the arrow keys). You can replay it any time with the Guide button at the right end of the toolbar above the page.' },
   { target: 'col-receipt-type', title: 'Receipt type',
     text: 'Pick the receipt you issued:\n• CR — Collection Receipt (cash, check or bank transfer already received)\n• PR / AR — Provisional / Acknowledgement Receipt for a post-dated check (PDC).' },
   { target: 'col-receipt-no', title: 'Receipt no. and date',
@@ -31,6 +31,6 @@ export const COLLECTION_GUIDE_STEPS: GuideStep[] = [
     text: 'Attach the scanned receipt, the check or deposit slip, and the 2307 for EWT (PDF, JPG or PNG). On a new receipt the files upload right after the first Save.' },
   { target: 'toolbar-save', optional: true, title: 'Save, then submit',
     text: 'Save keeps the receipt as a Draft — you can still change it. When it is complete, click "Submit for verification" (top of the page) so Finance can verify it. Once verified, HOMSys writes the OR / PDC documents into HOMS by itself.' },
-  { target: 'topbar-guide', title: 'Need it again?',
+  { target: 'page-guide', title: 'Need it again?',
     text: 'Click Guide any time to replay this walkthrough. That\'s it — you\'re ready to encode your first collection.' },
 ];

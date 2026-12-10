@@ -7,8 +7,8 @@ import { GuideEntry, GuideStep } from '../services/guide.service';
  */
 
 const AGAIN: GuideStep = {
-  target: 'topbar-guide', title: 'Need it again?',
-  text: 'Click Guide (top right, next to the bell) any time to replay this walkthrough.',
+  target: 'page-guide', title: 'Need it again?',
+  text: 'Click Guide (right end of the toolbar above the page) any time to replay this walkthrough.',
 };
 
 /** The page toolbar's Table / Reading pane switch (no data-guide of its own). */

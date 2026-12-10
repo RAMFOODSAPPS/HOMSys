@@ -7,7 +7,7 @@ export const REMITTANCE_GUIDE = 'remittance-advice';
  *  steps about CRs / lines show as a centred card on a new RA (nothing uploaded yet). */
 export const REMITTANCE_GUIDE_STEPS: GuideStep[] = [
   { title: 'Welcome to Remittance Advice',
-    text: 'A Remittance Advice (RA) records ONE chain payment (e.g. an SVI check) that pays several ORs. The chain sends one RA Excel per OR.\n\nHere you enter the payment, upload each RA Excel as a Collection Receipt (CR), fix the lines that don\'t match and submit. Once Finance verifies it, HOMSys writes one OR per CR into HOMS.\n\nUse Next / Back (or ← / →). Replay any time with the Guide button at the top right (next to the bell).' },
+    text: 'A Remittance Advice (RA) records ONE chain payment (e.g. an SVI check) that pays several ORs. The chain sends one RA Excel per OR.\n\nHere you enter the payment, upload each RA Excel as a Collection Receipt (CR), fix the lines that don\'t match and submit. Once Finance verifies it, HOMSys writes one OR per CR into HOMS.\n\nUse Next / Back (or ← / →). Replay any time with the Guide button at the right end of the toolbar above the page.' },
   { target: 'ra-list', title: 'Remittance Advices',
     text: 'Every RA, newest first. Search by RA no., chain or OR no., filter by status with the chips, and use ↑ / ↓ to move between RAs. "+ New" starts a new one.' },
   { target: 'ra-payment', title: 'Payment',
@@ -24,6 +24,6 @@ export const REMITTANCE_GUIDE_STEPS: GuideStep[] = [
     text: 'One line per invoice block of the Excel. Variance = RA gross − system (0.00 = match); hover a flag for the reason. The Excel button next to the Check header exports the lines shown.' },
   { target: 'ra-head', title: 'Submit for verification',
     text: '"Not ready to submit" lists what is left — click an item to go to it. When every CR is ready and the CRs add up to the payment, click "Submit for verification". The Finance Verifier verifies it (or returns it to you); returns wait for their RFC before the OR goes to HOMS.' },
-  { target: 'topbar-guide', title: 'Need it again?',
+  { target: 'page-guide', title: 'Need it again?',
     text: 'Click Guide any time to replay this walkthrough.' },
 ];
