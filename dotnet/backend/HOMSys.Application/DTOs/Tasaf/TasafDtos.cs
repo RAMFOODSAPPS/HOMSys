@@ -31,11 +31,11 @@ public class TasafProductDto
     public decimal PromotedValue { get; set; }
     /// <summary>Discount % of the BMS deal (Mode of Payment = Invoice Deduction only).</summary>
     public decimal? DiscPct { get; set; }
-    /// <summary>Free-goods program types only (TasafService.IsFreeGoodsProgram): minimum order (cs); 0 = no minimum.</summary>
+    /// <summary>Trade Case / Trade Deal only (TasafService.IsTradeDealProgram): minimum order (cs) to get the free goods.</summary>
     public decimal? MinQtyCs { get; set; }
-    /// <summary>Free-goods program types only: free goods (cs).</summary>
+    /// <summary>Trade Case / Trade Deal only: free goods (cs) per Minimum Qty.</summary>
     public decimal? FreeGoodsCs { get; set; }
-    /// <summary>Free-goods program types only: the SKU given free.</summary>
+    /// <summary>Trade Case / Trade Deal only: the SKU given free.</summary>
     public string? FreeCProdNo { get; set; }
     public string? FreeSku { get; set; }
 }

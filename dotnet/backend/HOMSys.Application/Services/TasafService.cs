@@ -926,29 +926,25 @@ public class TasafService(
         if (t.Concessions.Length == 0) m.Add("Concessions");
         if (t.Mechanics.Length == 0) m.Add("Program Mechanics");
         // Participating Products (optional section): every listed row needs every column but SPLY.
-        // Free-goods program types list only ProdNo, SKU, Min Qty and Free goods (Trade Case / Trade Deal needs a minimum).
-        var freeGoods = IsFreeGoodsProgram(t.ProgramType?.Name ?? "");
-        if (freeGoods)
+        var badRows = t.Products.OrderBy(p => p.LineNo)
+            .Where(p => p.CProdNo.Length == 0 || p.Sku.Length == 0 || p.P3MoAvgCs is null
+                        || p.PromotedVolCs <= 0 || p.LspPerCase <= 0)
+            .Select(p => p.LineNo).ToList();
+        if (badRows.Count > 0)
+            m.Add($"Participating Products row {string.Join(", ", badRows)} (ProdNo, SKU, P3 Mo Avg, Promoted Vol, LSP / Case)");
+        // Trade Case / Trade Deal also needs "buy Min Qty, get Free Goods" per SKU: whole cases, 1–999 each (BMS deal4win
+        // MINQTY / FREEQTY are N(3)), and the free goods ProdNo.
+        if (IsTradeDealProgram(t.ProgramType?.Name ?? ""))
         {
-            var needMin = IsTradeDealProgram(t.ProgramType?.Name ?? "");
+            static bool Cases(decimal? v) => v is >= 1 and <= 999 && v == Math.Floor(v.Value);
             var badFg = t.Products.OrderBy(p => p.LineNo)
-                .Where(p => p.CProdNo.Length == 0 || p.Sku.Length == 0 || p.MinQtyCs is null || (needMin && p.MinQtyCs <= 0)
-                            || p.FreeGoodsCs is null or <= 0 || p.FreeCProdNo.Length == 0)
+                .Where(p => !Cases(p.MinQtyCs) || !Cases(p.FreeGoodsCs) || p.FreeCProdNo.Length == 0)
                 .Select(p => p.LineNo).ToList();
             if (badFg.Count > 0)
-                m.Add($"Participating Products row {string.Join(", ", badFg)} (ProdNo, SKU, Min Qty{(needMin ? " above 0" : "")}, Free goods, Free goods ProdNo)");
-        }
-        else
-        {
-            var badRows = t.Products.OrderBy(p => p.LineNo)
-                .Where(p => p.CProdNo.Length == 0 || p.Sku.Length == 0 || p.P3MoAvgCs is null
-                            || p.PromotedVolCs <= 0 || p.LspPerCase <= 0)
-                .Select(p => p.LineNo).ToList();
-            if (badRows.Count > 0)
-                m.Add($"Participating Products row {string.Join(", ", badRows)} (ProdNo, SKU, P3 Mo Avg, Promoted Vol, LSP / Case)");
+                m.Add($"Participating Products row {string.Join(", ", badFg)} (Minimum Qty and Free Goods in whole cases, 1 to 999, and the Free Goods ProdNo)");
         }
         // Invoice Deduction = a % discount deal in BMS: every listed SKU needs its Discount %.
-        if (!freeGoods && t.PayInvDeductionAp + t.PayInvDeductionSalesman > 0)
+        if (t.PayInvDeductionAp + t.PayInvDeductionSalesman > 0)
         {
             var noPct = t.Products.OrderBy(p => p.LineNo).Where(p => p.DiscPct is null or <= 0).Select(p => p.LineNo).ToList();
             if (noPct.Count > 0) m.Add($"Discount % on Participating Products row {string.Join(", ", noPct)} (Invoice Deduction)");
@@ -966,15 +962,9 @@ public class TasafService(
             || n.Equals("Convention", StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>Program types whose Participating Products are ProdNo, SKU, Min Qty and Free goods (cs) only
-    /// (user 2026-12-09): "FREE GOODS (only for samples or incentive payment)" and "PROMO- Trade- Case/Trade Deal".</summary>
-    public static bool IsFreeGoodsProgram(string programTypeName)
-    {
-        var n = Squash(programTypeName);
-        return n.StartsWith("FREEGOODS") || IsTradeDealProgram(programTypeName);
-    }
-
-    /// <summary>"PROMO- Trade- Case/Trade Deal": free goods against a minimum order, so Min Qty must be above 0.</summary>
+    /// <summary>"PROMO- Trade- Case/Trade Deal": the only program type whose Participating Products also carry Minimum Qty,
+    /// Free Goods (cs) and the Free Goods ProdNo / SKU, after the usual columns ("buy X, get Y free"). Ms. Reg 2026-12-10:
+    /// FREE GOODS (samples / incentive payment) has no minimum purchase, so not those columns.</summary>
     public static bool IsTradeDealProgram(string programTypeName) => Squash(programTypeName).StartsWith("PROMO-TRADE-CASE");
 
     private static string Cut(string? s, int max) => (s ?? "").Trim() is var x && x.Length > max ? x[..max] : (s ?? "").Trim();
@@ -1171,19 +1161,12 @@ public class TasafService(
             dto.PrePromoSales = null;
             dto.IncrementalSales = null;
         }
-        // Free-goods program types: products carry ProdNo, SKU, Min Qty and Free goods only; the computation is entered.
-        var freeGoods = IsFreeGoodsProgram(ptName);
-        foreach (var p in dto.Products)
-        {
-            if (freeGoods)
-            {
-                p.P3MoAvgCs = null; p.SplyCs = null; p.PromotedVolCs = 0; p.IncrVolCs = 0; p.LspPerCase = 0; p.DiscPct = null;
-            }
-            else
+        // Trade Case / Trade Deal adds Minimum Qty / Free Goods / its ProdNo + SKU to the usual product columns; other types don't keep them.
+        if (!IsTradeDealProgram(ptName))
+            foreach (var p in dto.Products)
             {
                 p.MinQtyCs = null; p.FreeGoodsCs = null; p.FreeCProdNo = null; p.FreeSku = null;
             }
-        }
 
         var areaIds = (dto.AreaIds ?? []).Distinct().ToList();
         foreach (var aid in areaIds)
@@ -1346,7 +1329,7 @@ public class TasafService(
             });
 
         // LSP the picked stores actually have (one price) — kept so approvers see an overridden LSP.
-        if (!freeGoods && t.Products.Count > 0 && t.Customers.Count > 0)
+        if (t.Products.Count > 0 && t.Customers.Count > 0)
         {
             var priced = (await prices.PriceAsync(t.Products.Select(p => p.CProdNo), t.Customers.Select(c => c.CustKey), PriceDate(t)))
                 .ToDictionary(x => x.CProdNo, StringComparer.OrdinalIgnoreCase);
@@ -1361,7 +1344,7 @@ public class TasafService(
 
         // Computation — from the product table when it is filled, else as entered.
         t.TotalCost = t.Costs.Sum(c => c.Amount);
-        if (t.Products.Count > 0 && !freeGoods)
+        if (t.Products.Count > 0)
         {
             t.PromotedValue    = t.Products.Sum(p => p.PromotedValue);
             t.IncrementalSales = Math.Round(t.Products.Sum(p => p.IncrVolCs * p.LspPerCase), 2);

@@ -105,6 +105,7 @@ internal static class TasafModel
             e.Property(x => x.CProdNo).HasMaxLength(10).IsRequired();
             e.Property(x => x.Sku).HasMaxLength(100);
             e.Property(x => x.QuotaCs).HasPrecision(18, 2);
+            e.Property(x => x.FreeCProdNo).HasMaxLength(10).HasDefaultValue("");
             e.HasIndex(x => new { x.DealId, x.CProdNo }).IsUnique();
         });
 

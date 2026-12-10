@@ -28,7 +28,7 @@ import { FormLayoutItem, cellStyle, defaultItems, mergeLayout } from '../../../c
 import { FormDesignerComponent } from '../../../shared/form-designer/form-designer.component';
 import { ResizableColumnsDirective } from '../../../shared/resizable-columns.directive';
 import { TASAF_FIELDS, TASAF_FORM_KEY } from './tasaf-layout';
-import { buildTasafPdf, isFreeGoodsProgram, isTradeDealProgram } from './tasaf-pdf';
+import { buildTasafPdf, isTradeDealProgram } from './tasaf-pdf';
 import { TasafWorksheetService } from '../../../core/services/tasaf-worksheet.service';
 import { TasafWorksheetListItem, TasafWorksheetType } from '../../../core/models/tasaf-worksheet.model';
 import {
@@ -377,17 +377,16 @@ function blankProduct(): TasafProduct {
               <table class="lines" [appResizableColumns]="fg ? 'tasaf-products-fg' : 'tasaf-products'">
                 <thead><tr>
                   <th style="width:9rem">ProdNo <span class="req">*</span></th><th>SKU <span class="req">*</span></th>
-                  @if (fg) {
-                    <th class="num" [pTooltip]="tradeDeal() ? 'Minimum order (cases) to get the free goods' : 'Minimum order (cases) to get the free goods; 0 = no minimum'">MINimum QTY (Cs) <span class="req">*</span></th>
-                    <th class="num" pTooltip="Free goods (cases) given">Freegood (Cs) <span class="req">*</span></th>
-                    <th style="width:9rem" pTooltip="The SKU given as free goods (defaults to the ProdNo bought)">Freegood ProdNo <span class="req">*</span></th>
-                    <th>Freegood SKU</th>
-                  } @else {
                   <th class="num">P3 Mo Avg (Cs) <span class="req">*</span></th>
                   <th class="num" pTooltip="Sales of the SKU in the same period last year, for the planned promo duration">SPLY (Cs)</th>
                   <th class="num">Promoted Vol (Cs) <span class="req">*</span></th><th class="num">Incr Vol (Cs) <span class="req">*</span></th>
                   <th class="num">LSP / Case <span class="req">*</span></th><th class="num">Promoted Value</th>
                   @if (isDiscountDeal()) { <th class="num" pTooltip="Discount % BMS gives on this SKU (Invoice Deduction); applied only while the Promoted Vol is not used up">Disc % <span class="req">*</span></th> }
+                  @if (fg) {
+                    <th class="num" pTooltip="Cases the customer must buy to get the free goods (e.g. 10 in 10+1)">Minimum Qty (Cs) <span class="req">*</span></th>
+                    <th class="num" pTooltip="Cases given free for every Minimum Qty bought (e.g. 1 in 10+1)">Free Goods (Cs) <span class="req">*</span></th>
+                    <th style="width:9rem" pTooltip="The SKU given as free goods (defaults to the ProdNo bought)">Free Goods ProdNo <span class="req">*</span></th>
+                    <th>Free Goods SKU</th>
                   }
                   <th></th>
                 </tr></thead>
@@ -411,9 +410,24 @@ function blankProduct(): TasafProduct {
                         </p-select>
                       </td>
                       <td><input pInputText [ngModel]="p.sku" class="w-full" readonly tabindex="-1" pTooltip="Filled from the ProdNo" tooltipPosition="top" /></td>
+                      <td><p-inputNumber [(ngModel)]="p.p3MoAvgCs" [maxFractionDigits]="2" [min]="0" inputStyleClass="numin" [disabled]="readonly()" /></td>
+                      <td><p-inputNumber [(ngModel)]="p.splyCs" [maxFractionDigits]="2" [min]="0" inputStyleClass="numin" [disabled]="readonly()" /></td>
+                      <td><p-inputNumber [(ngModel)]="p.promotedVolCs" [maxFractionDigits]="2" [min]="0" inputStyleClass="numin" [disabled]="readonly()" /></td>
+                      <td><p-inputNumber [(ngModel)]="p.incrVolCs" [maxFractionDigits]="2" inputStyleClass="numin" [disabled]="readonly()" /></td>
+                      <td>
+                        <p-inputNumber [(ngModel)]="p.lspPerCase" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" inputStyleClass="numin" [disabled]="readonly()" />
+                        @if (lspNote(p); as n) {
+                          <small class="lsp-note" [class.warn]="n.warn" [class.link]="n.reset" [pTooltip]="n.tip" tooltipPosition="top"
+                            (click)="n.reset && p.lspComputed != null && (p.lspPerCase = p.lspComputed)">{{ n.text }}</small>
+                        }
+                      </td>
+                      <td class="num">{{ (p.promotedVolCs || 0) * (p.lspPerCase || 0) | number:'1.2-2' }}</td>
+                      @if (isDiscountDeal()) {
+                        <td><p-inputNumber [(ngModel)]="p.discPct" [minFractionDigits]="0" [maxFractionDigits]="2" [min]="0" [max]="100" suffix="%" inputStyleClass="numin" [disabled]="readonly()" /></td>
+                      }
                       @if (fg) {
-                        <td><p-inputNumber [(ngModel)]="p.minQtyCs" [maxFractionDigits]="2" [min]="0" inputStyleClass="numin" [disabled]="readonly()" /></td>
-                        <td><p-inputNumber [(ngModel)]="p.freeGoodsCs" [maxFractionDigits]="2" [min]="0" inputStyleClass="numin" [disabled]="readonly()" /></td>
+                        <td><p-inputNumber [(ngModel)]="p.minQtyCs" [maxFractionDigits]="0" [min]="0" [max]="999" inputStyleClass="numin" [disabled]="readonly()" /></td>
+                        <td><p-inputNumber [(ngModel)]="p.freeGoodsCs" [maxFractionDigits]="0" [min]="0" [max]="999" inputStyleClass="numin" [disabled]="readonly()" /></td>
                         <td>
                           <p-select [focusOnHover]="false" [autofocusFilter]="false" [ngModel]="p.freeCProdNo || null" (ngModelChange)="pickFreeProduct(p, $event)"
                             [options]="productOptions()" optionValue="cProdNo" optionLabel="label" [filter]="true"
@@ -430,22 +444,6 @@ function blankProduct(): TasafProduct {
                           </p-select>
                         </td>
                         <td><input pInputText [ngModel]="p.freeSku" class="w-full" readonly tabindex="-1" /></td>
-                      } @else {
-                      <td><p-inputNumber [(ngModel)]="p.p3MoAvgCs" [maxFractionDigits]="2" [min]="0" inputStyleClass="numin" [disabled]="readonly()" /></td>
-                      <td><p-inputNumber [(ngModel)]="p.splyCs" [maxFractionDigits]="2" [min]="0" inputStyleClass="numin" [disabled]="readonly()" /></td>
-                      <td><p-inputNumber [(ngModel)]="p.promotedVolCs" [maxFractionDigits]="2" [min]="0" inputStyleClass="numin" [disabled]="readonly()" /></td>
-                      <td><p-inputNumber [(ngModel)]="p.incrVolCs" [maxFractionDigits]="2" inputStyleClass="numin" [disabled]="readonly()" /></td>
-                      <td>
-                        <p-inputNumber [(ngModel)]="p.lspPerCase" [minFractionDigits]="2" [maxFractionDigits]="2" [min]="0" inputStyleClass="numin" [disabled]="readonly()" />
-                        @if (lspNote(p); as n) {
-                          <small class="lsp-note" [class.warn]="n.warn" [class.link]="n.reset" [pTooltip]="n.tip" tooltipPosition="top"
-                            (click)="n.reset && p.lspComputed != null && (p.lspPerCase = p.lspComputed)">{{ n.text }}</small>
-                        }
-                      </td>
-                      <td class="num">{{ (p.promotedVolCs || 0) * (p.lspPerCase || 0) | number:'1.2-2' }}</td>
-                      @if (isDiscountDeal()) {
-                        <td><p-inputNumber [(ngModel)]="p.discPct" [minFractionDigits]="0" [maxFractionDigits]="2" [min]="0" [max]="100" suffix="%" inputStyleClass="numin" [disabled]="readonly()" /></td>
-                      }
                       }
                       <td>@if (!readonly()) { <p-button icon="pi pi-trash" [text]="true" severity="danger" size="small" (onClick)="m.products.splice(i, 1)" /> }</td>
                     </tr>
@@ -455,7 +453,7 @@ function blankProduct(): TasafProduct {
               }
               <!-- Every picked store must have one price per SKU: offer to keep the stores of one price. -->
               @if (!readonly()) {
-                @for (x of isFreeGoods() ? [] : mixedSkus(); track x.cProdNo) {
+                @for (x of mixedSkus(); track x.cProdNo) {
                   <div class="lsp-mixed">
                     <i class="pi pi-exclamation-triangle"></i>
                     <span><strong>{{ x.cProdNo }}</strong>: the picked stores have different prices — keep only one price:</span>
@@ -1823,10 +1821,10 @@ export class TasafPageComponent implements OnInit, OnDestroy {
     this.schedulePrices();
     if (!o) { p.sku = ''; return; }
     p.sku = `${o.prodDesc} ${o.packSize}`.trim();
-    // Free-goods types: the free SKU defaults to the SKU bought.
+    // Trade Case / Trade Deal: the free SKU defaults to the SKU bought.
     if (this.isFreeGoods() && !p.freeCProdNo) { p.freeCProdNo = p.cProdNo; p.freeSku = p.sku; }
   }
-  /** Free-goods types: the SKU given free (its description is read-only, from the product master). */
+  /** Trade Case / Trade Deal: the SKU given free (its description is read-only, from the product master). */
   pickFreeProduct(p: TasafProduct, cProdNo: string | null) {
     const o = this.productOptions().find(x => x.cProdNo === cProdNo);
     p.freeCProdNo = cProdNo ?? '';
@@ -1926,10 +1924,9 @@ export class TasafPageComponent implements OnInit, OnDestroy {
     const n = (this.list('program-types').find(o => o.id === this.m.programTypeId)?.name ?? '').trim().toUpperCase();
     return n.startsWith('ACCOUNT SUPPORT') || n === 'CONVENTION';
   }
-  /** FREE GOODS (only for samples or incentive payment) / PROMO- Trade- Case/Trade Deal: products are ProdNo, SKU, Min Qty and Free goods
-   *  only, and the Computation is entered (TasafService.IsFreeGoodsProgram). */
-  isFreeGoods() { return isFreeGoodsProgram(this.list('program-types').find(o => o.id === this.m.programTypeId)?.name); }
-  tradeDeal()   { return isTradeDealProgram(this.list('program-types').find(o => o.id === this.m.programTypeId)?.name); }
+  /** PROMO- Trade- Case/Trade Deal only: products also get Minimum Qty, Free Goods and the Free Goods ProdNo / SKU after the
+   *  usual columns (TasafService.IsTradeDealProgram; FREE GOODS for samples / incentive payment has no minimum, Ms. Reg 2026-12-10). */
+  isFreeGoods() { return isTradeDealProgram(this.list('program-types').find(o => o.id === this.m.programTypeId)?.name); }
   // ── Cost Details descriptions per program type ─────────────
   /**
    * The cost-description group of the picked program type — cost types are named "<Group> - <Item>":
@@ -1970,7 +1967,7 @@ export class TasafPageComponent implements OnInit, OnDestroy {
       detail: `${cleared} cost description${cleared === 1 ? '' : 's'} cleared — not used by this program type.` });
   }
 
-  hasProducts()      { return !this.isSupport() && !this.isFreeGoods() && this.m.products.some(p => !!(p.cProdNo?.trim() || p.sku?.trim())); }
+  hasProducts()      { return !this.isSupport() && this.m.products.some(p => !!(p.cProdNo?.trim() || p.sku?.trim())); }
   promotedValue()    { return this.hasProducts() ? this.m.products.reduce((s, p) => s + (p.promotedVolCs || 0) * (p.lspPerCase || 0), 0) : (this.m.promotedValue ?? 0); }
   /** Σ P3Mo Avg (cs) × LSP — SPLY when a (seasonal) SKU has no P3M — else as entered. Same as the server. */
   prePromoSales()    { return this.hasProducts() ? this.m.products.reduce((s, p) => s + (p.p3MoAvgCs ?? p.splyCs ?? 0) * (p.lspPerCase || 0), 0) : (this.m.prePromoSales ?? 0); }
@@ -2076,22 +2073,20 @@ export class TasafPageComponent implements OnInit, OnDestroy {
   productRowsMissing(): string[] {
     const out: string[] = [];
     if (this.isSupport()) return out; // no products for Account Support & Convention
-    const fg = this.isFreeGoods(), needMin = this.tradeDeal();
+    const fg = this.isFreeGoods();
+    const cases = (v: number | null | undefined) => v != null && v >= 1 && v <= 999 && Number.isInteger(v);
     this.m.products.forEach((p, i) => {
       if (!p.cProdNo?.trim() && !p.sku?.trim()) return; // blank row — dropped on save
-      if (fg) {
-        const m = [!p.cProdNo?.trim() && 'ProdNo', !p.sku?.trim() && 'SKU',
-          (p.minQtyCs == null || (needMin && !(p.minQtyCs > 0))) && (needMin ? 'Min Qty above 0' : 'Min Qty'),
-          !((p.freeGoodsCs ?? 0) > 0) && 'Free goods', !p.freeCProdNo?.trim() && 'Freegood ProdNo'].filter(Boolean);
-        if (m.length) out.push(`row ${i + 1}: ${m.join(', ')}`);
-        return;
-      }
+      const fgMiss = !fg ? [] : [
+          !cases(p.minQtyCs) && 'Minimum Qty (whole cases, 1–999)',
+          !cases(p.freeGoodsCs) && 'Free Goods (whole cases, 1–999)', !p.freeCProdNo?.trim() && 'Free Goods ProdNo'];
       const miss = [
         !p.cProdNo?.trim() && 'ProdNo', !p.sku?.trim() && 'SKU',
         p.p3MoAvgCs == null && 'P3 Mo Avg',
         !(p.promotedVolCs > 0) && 'Promoted Vol', p.incrVolCs == null && 'Incr Vol',
         !(p.lspPerCase > 0) && 'LSP / Case',
         this.isDiscountDeal() && !((p.discPct ?? 0) > 0) && 'Disc %',
+        ...fgMiss,
       ].filter(Boolean);
       if (miss.length) out.push(`row ${i + 1}: ${miss.join(', ')}`);
     });
@@ -2105,7 +2100,7 @@ export class TasafPageComponent implements OnInit, OnDestroy {
         detail: `Complete every product column before submitting — ${rows.join('; ')}.` });
       return;
     }
-    const mixed = this.isSupport() || this.isFreeGoods() ? [] : this.mixedSkus();
+    const mixed = this.isSupport() ? [] : this.mixedSkus();
     if (mixed.length) {
       this.messageSvc.add({ severity: 'warn', summary: 'LSP / Case', life: 8000,
         detail: `The picked Cust Keys have different prices for ${mixed.map(x => x.cProdNo).join(', ')} — keep only stores with the same price (see under Participating Products).` });

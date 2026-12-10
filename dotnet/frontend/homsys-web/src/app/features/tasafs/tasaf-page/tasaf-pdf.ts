@@ -26,13 +26,8 @@ export function isSupportProgram(name: string | null | undefined): boolean {
   return n.startsWith('ACCOUNT SUPPORT') || n === 'CONVENTION';
 }
 
-/** Free-goods program types (FREE GOODS (only for samples or incentive payment), PROMO- Trade- Case/Trade Deal): products are
- *  ProdNo, SKU, Min Qty and Free goods (cs). Same rule as TasafService.IsFreeGoodsProgram. */
-export function isFreeGoodsProgram(name: string | null | undefined): boolean {
-  const n = (name ?? '').replace(/\s+/g, '').toUpperCase();
-  return n.startsWith('FREEGOODS') || isTradeDealProgram(name);
-}
-/** "PROMO- Trade- Case/Trade Deal": free goods against a minimum order (Min Qty above 0). */
+/** "PROMO- Trade- Case/Trade Deal": the only program type whose products also carry Minimum Qty, Free Goods (cs) and the
+ *  Free Goods ProdNo / SKU ("buy X, get Y free"). Same rule as TasafService.IsTradeDealProgram. */
 export function isTradeDealProgram(name: string | null | undefined): boolean {
   return (name ?? '').replace(/\s+/g, '').toUpperCase().startsWith('PROMO-TRADE-CASE');
 }
@@ -148,13 +143,7 @@ export function buildTasafPdf(t: TasafDto, logo?: string | null): jsPDF {
   ]);
 
   // Participating Products
-  if (!support && t.products.length && isFreeGoodsProgram(t.programTypeName)) {
-    section('Participating Products');
-    table(['ProdNo', 'SKU', 'Min Qty (Cs)', 'Free goods (Cs)', 'Free goods ProdNo', 'Free goods SKU'],
-      t.products.map(p => [p.cProdNo, p.sku, n2(p.minQtyCs), n2(p.freeGoodsCs), p.freeCProdNo ?? '', p.freeSku ?? '']),
-      [2, 3],
-      ['Total', '', '', n2(t.products.reduce((s, p) => s + (p.freeGoodsCs || 0), 0)), '', '']);
-  } else if (!support && t.products.length) {
+  if (!support && t.products.length) {
     section('Participating Products');
     table(
       ['ProdNo', 'SKU', 'P3 Mo Avg (Cs)', 'SPLY (Cs)', 'Promoted Vol (Cs)', 'Incr Vol (Cs)', 'LSP / Case', 'Promoted Value'],
@@ -164,6 +153,12 @@ export function buildTasafPdf(t: TasafDto, logo?: string | null): jsPDF {
       [2, 3, 4, 5, 6, 7],
       ['Total', '', '', '', n2(t.products.reduce((s, p) => s + (p.promotedVolCs || 0), 0)),
         n2(t.products.reduce((s, p) => s + (p.incrVolCs || 0), 0)), '', n2(t.products.reduce((s, p) => s + (p.promotedValue || 0), 0))]);
+    // Trade Case / Trade Deal: its free goods columns, as a second table (too wide for one).
+    if (isTradeDealProgram(t.programTypeName))
+      table(['ProdNo', 'SKU', 'Minimum Qty (Cs)', 'Free Goods (Cs)', 'Free Goods ProdNo', 'Free Goods SKU'],
+        t.products.map(p => [p.cProdNo, p.sku, n2(p.minQtyCs), n2(p.freeGoodsCs), p.freeCProdNo ?? '', p.freeSku ?? '']),
+        [2, 3],
+        ['Total', '', '', n2(t.products.reduce((s, p) => s + (p.freeGoodsCs || 0), 0)), '', '']);
   }
 
   // Cost Details

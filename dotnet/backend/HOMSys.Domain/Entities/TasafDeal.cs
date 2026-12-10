@@ -60,6 +60,11 @@ public class TasafDealProduct
     public string CProdNo { get; set; } = string.Empty;
     public string Sku { get; set; } = string.Empty;
     public decimal QuotaCs { get; set; }
+    /// <summary>Trade Case / Trade Deal free goods (2026-12-10): buy MinQtyCs, get FreeQtyCs of FreeCProdNo free —
+    /// the DL's MINQTY / FREEQTY / FREETYPE and tparcust FREEGOODS, as AUTOTPAR's dltype-36 deals. Null otherwise.</summary>
+    public int? MinQtyCs { get; set; }
+    public int? FreeQtyCs { get; set; }
+    public string FreeCProdNo { get; set; } = string.Empty;
 }
 
 /// <summary>

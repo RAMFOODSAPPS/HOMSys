@@ -77,16 +77,7 @@ public static class TasafEmailRenderer
         ]));
 
         // Participating Products
-        if (!support && d.Products.Count > 0 && TasafService.IsFreeGoodsProgram(d.ProgramTypeName ?? ""))
-        {
-            sb.Append(Section("Participating Products"));
-            sb.Append(Table(
-                ["ProdNo", "SKU", "Min Qty (Cs)", "Free goods (Cs)", "Free goods ProdNo", "Free goods SKU"],
-                [false, false, true, true, false, false],
-                d.Products.Select(p => new[] { p.CProdNo, p.Sku, Num(p.MinQtyCs), Num(p.FreeGoodsCs), p.FreeCProdNo ?? "", p.FreeSku ?? "" }).ToList(),
-                ["Total", "", "", Num(d.Products.Sum(p => p.FreeGoodsCs ?? 0)), "", ""]));
-        }
-        else if (!support && d.Products.Count > 0)
+        if (!support && d.Products.Count > 0)
         {
             sb.Append(Section("Participating Products"));
             sb.Append(Table(
@@ -100,6 +91,13 @@ public static class TasafEmailRenderer
                 }).ToList(),
                 ["Total", "", "", "", Num(d.Products.Sum(p => p.PromotedVolCs)), Num(d.Products.Sum(p => p.IncrVolCs)), "",
                  Num(d.Products.Sum(p => p.PromotedValue))]));
+            // Trade Case / Trade Deal: its free goods columns, as a second table (too wide for one).
+            if (TasafService.IsTradeDealProgram(d.ProgramTypeName ?? ""))
+                sb.Append(Table(
+                    ["ProdNo", "SKU", "Minimum Qty (Cs)", "Free Goods (Cs)", "Free Goods ProdNo", "Free Goods SKU"],
+                    [false, false, true, true, false, false],
+                    d.Products.Select(p => new[] { p.CProdNo, p.Sku, Num(p.MinQtyCs), Num(p.FreeGoodsCs), p.FreeCProdNo ?? "", p.FreeSku ?? "" }).ToList(),
+                    ["Total", "", "", Num(d.Products.Sum(p => p.FreeGoodsCs ?? 0)), "", ""]));
         }
 
         // Cost Details

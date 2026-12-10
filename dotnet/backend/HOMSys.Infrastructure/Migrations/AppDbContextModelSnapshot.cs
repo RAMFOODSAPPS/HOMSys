@@ -7932,6 +7932,19 @@ namespace HOMSys.Infrastructure.Migrations
                     b.Property<int>("DealId")
                         .HasColumnType("int");
 
+                    b.Property<string>("FreeCProdNo")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasDefaultValue("");
+
+                    b.Property<int?>("FreeQtyCs")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MinQtyCs")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("QuotaCs")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");

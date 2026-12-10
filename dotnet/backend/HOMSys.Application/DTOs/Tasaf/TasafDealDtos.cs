@@ -112,6 +112,10 @@ public class TasafDealPublishProductDto
     public int Supplier { get; set; }
     public string Category { get; set; } = string.Empty;
     public decimal QuotaCs { get; set; }
+    /// <summary>Trade Case / Trade Deal free goods: buy MinQtyCs → FreeQtyCs of FreeCProdNo free (null = not such a deal).</summary>
+    public int? MinQtyCs { get; set; }
+    public int? FreeQtyCs { get; set; }
+    public string FreeCProdNo { get; set; } = string.Empty;
 }
 
 public class TasafDealPublishedDto

@@ -23,7 +23,7 @@ namespace HOMSys.Infrastructure.Data;
 public class TasafDealService(AppDbContext db, ITasafPostEvalStarter postEvals, NotificationService notifications,
     ILogger<TasafDealService> log) : ITasafDealSync
 {
-    public const int DlTypeFreeGoods = 36;    // FREEGOODS - ASSORTED (Process › getfreedeal accepts 31 / 36)
+    public const int DlTypeFreeGoods = 36;    // FREE GOODS PAYMENT (Process › getfreedeal accepts 31 / 36)
     public const int DlTypeDiscount = 33;     // REGULAR DISCOUNT (TYPE 1, % of the line)
     public const int DlTypeNotReflected = 40; // REBATE (not on the invoice; deal4mas only)
     private const int MaxDealCode = 999_999;  // branch deal4win.DEALCODE is N(6)
@@ -42,7 +42,8 @@ public class TasafDealService(AppDbContext db, ITasafPostEvalStarter postEvals, 
         catch (Exception ex) { log.LogError(ex, "TASAF {TasafId} deal sync failed ({Reason})", tasafId, reason); }
     }
 
-    private record Group(string Kind, int DlType, decimal? DiscPct, bool Reflected, List<TasafProduct> Products);
+    /// <param name="Key">Trade Deal free goods: the SKU (one deal per SKU); null for the other kinds.</param>
+    private record Group(string Kind, int DlType, decimal? DiscPct, bool Reflected, List<TasafProduct> Products, string? Key = null);
 
     private static List<Group> Wanted(Tasaf t)
     {
@@ -50,7 +51,18 @@ public class TasafDealService(AppDbContext db, ITasafPostEvalStarter postEvals, 
         var groups = new List<Group>();
         if (t.PayFreeGoodsAp + t.PayFreeGoodsSalesman > 0)
         {
-            if (prods.Count > 0) groups.Add(new Group(TasafDealKind.FreeGoods, DlTypeFreeGoods, null, false, prods));
+            if (TasafService.IsTradeDealProgram(t.ProgramType?.Name ?? ""))
+            {
+                // Trade Case / Trade Deal ("buy 10, get 1 free"): one reflected deal per SKU, as AUTOTPAR's dltype-36 deals
+                // on the branches (MINQTY / FREEQTY per deal, the free SKU in tparcust FREEGOODS), so BMS Process gives the
+                // free goods by itself (invoice.SCX a11213a1 needs MINQTY > 0 and a deal4win row = REFLECTED).
+                foreach (var p in prods.Where(HasFreeGoodsTerms))
+                    groups.Add(new Group(TasafDealKind.FreeGoods, DlTypeFreeGoods, null, true, [p], p.CProdNo));
+            }
+            else if (prods.Count > 0)
+                // Samples / incentive payment: no minimum, the free goods are encoded by hand (getfreedeal checks them
+                // against deal4mas + tparcust + tparprod), so one deal for the SKUs, not reflected.
+                groups.Add(new Group(TasafDealKind.FreeGoods, DlTypeFreeGoods, null, false, prods));
         }
         else if (t.PayInvDeductionAp + t.PayInvDeductionSalesman > 0)
         {
@@ -64,10 +76,14 @@ public class TasafDealService(AppDbContext db, ITasafPostEvalStarter postEvals, 
         return groups;
     }
 
+    private static bool HasFreeGoodsTerms(TasafProduct p) =>
+        p.MinQtyCs is >= 1 and <= 999 && p.FreeGoodsCs is >= 1 and <= 999 && p.FreeCProdNo.Length > 0;
+
     private async Task SyncCoreAsync(int tasafId, string reason)
     {
         var t = await db.Tasafs
             .Include(x => x.Products)
+            .Include(x => x.ProgramType)
             .Include(x => x.Deals).ThenInclude(d => d.Products)
             .FirstOrDefaultAsync(x => x.Id == tasafId);
         if (t is null) return;
@@ -81,7 +97,8 @@ public class TasafDealService(AppDbContext db, ITasafPostEvalStarter postEvals, 
 
         foreach (var g in wanted)
         {
-            var d = t.Deals.FirstOrDefault(x => !used.Contains(x) && x.Kind == g.Kind && x.DiscPct == g.DiscPct);
+            var d = t.Deals.FirstOrDefault(x => !used.Contains(x) && x.Kind == g.Kind && x.DiscPct == g.DiscPct
+                && x.Reflected == g.Reflected && (g.Key is null || (x.Products.Count == 1 && x.Products[0].CProdNo == g.Key)));
             if (d is null)
             {
                 d = new TasafDeal
@@ -94,7 +111,7 @@ public class TasafDealService(AppDbContext db, ITasafPostEvalStarter postEvals, 
             used.Add(d);
             var changed = d.Revision == 0 || d.StoppedAt is not null || d.StartDate != start || d.EndDate != end
                           || d.DlType != g.DlType || d.Reflected != g.Reflected
-                          || !SameProducts(d.Products, g.Products);
+                          || !SameProducts(d.Products, g.Products, g.Key is not null);
             if (!changed) continue;
             d.DlType = g.DlType;
             d.Reflected = g.Reflected;
@@ -104,7 +121,13 @@ public class TasafDealService(AppDbContext db, ITasafPostEvalStarter postEvals, 
             d.StopReason = string.Empty;
             d.Products.Clear();
             foreach (var p in g.Products)
-                d.Products.Add(new TasafDealProduct { CProdNo = p.CProdNo, Sku = p.Sku, QuotaCs = p.PromotedVolCs });
+                d.Products.Add(new TasafDealProduct
+                {
+                    CProdNo = p.CProdNo, Sku = p.Sku, QuotaCs = p.PromotedVolCs,
+                    MinQtyCs = g.Key is null ? null : (int)p.MinQtyCs!.Value,
+                    FreeQtyCs = g.Key is null ? null : (int)p.FreeGoodsCs!.Value,
+                    FreeCProdNo = g.Key is null ? "" : p.FreeCProdNo
+                });
             await QueueAsync(d);
         }
 
@@ -119,10 +142,14 @@ public class TasafDealService(AppDbContext db, ITasafPostEvalStarter postEvals, 
         await db.SaveChangesAsync();
     }
 
-    private static bool SameProducts(List<TasafDealProduct> have, List<TasafProduct> want) =>
+    private static bool SameProducts(List<TasafDealProduct> have, List<TasafProduct> want, bool freeTerms) =>
         have.Count == want.Count
         && have.OrderBy(p => p.CProdNo).Zip(want.OrderBy(p => p.CProdNo))
-            .All(x => x.First.CProdNo == x.Second.CProdNo && x.First.QuotaCs == x.Second.PromotedVolCs && x.First.Sku == x.Second.Sku);
+            .All(x => x.First.CProdNo == x.Second.CProdNo && x.First.QuotaCs == x.Second.PromotedVolCs && x.First.Sku == x.Second.Sku
+                      && (freeTerms
+                          ? x.First.MinQtyCs == (int?)x.Second.MinQtyCs && x.First.FreeQtyCs == (int?)x.Second.FreeGoodsCs
+                            && x.First.FreeCProdNo == x.Second.FreeCProdNo
+                          : x.First.MinQtyCs is null));
 
     /// <summary>New revision for the watcher, with its own zip stem.</summary>
     private async Task QueueAsync(TasafDeal d)
@@ -221,7 +248,8 @@ public class TasafDealService(AppDbContext db, ITasafPostEvalStarter postEvals, 
                     {
                         CProdNo = p.CProdNo, ProdNo = m?.ProdNo ?? (int.TryParse(p.CProdNo, out var n) ? n : 0),
                         ProdDesc = m?.ProdDesc ?? p.Sku, Pieces = m?.Pieces ?? 0, QtyPerPc = m?.QtyPerPc ?? 0,
-                        Um = m?.Um ?? "", Supplier = m?.Supplier ?? 0, Category = m?.Category ?? "", QuotaCs = p.QuotaCs
+                        Um = m?.Um ?? "", Supplier = m?.Supplier ?? 0, Category = m?.Category ?? "", QuotaCs = p.QuotaCs,
+                        MinQtyCs = p.MinQtyCs, FreeQtyCs = p.FreeQtyCs, FreeCProdNo = p.FreeCProdNo
                     };
                 }).ToList()
             };

@@ -22,7 +22,7 @@ export const TASAF_GUIDE_STEPS: GuideStep[] = [
   { target: 'tasaf-branches', optional: true, title: 'Branch(es)',
     text: 'The branches serving those stores. For chains with a store list this fills in by itself from the picked stores.' },
   { target: 'tasaf-programType', optional: true, title: 'Program Type',
-    text: 'Pick the kind of activity. It decides:\n• the approval matrix and the CTS limit (8% for PROMO types)\n• the product columns (FREE GOODS and Trade Case/Trade Deal ask Min Qty and Free goods)\n• Account Support and Convention have no product list.' },
+    text: 'Pick the kind of activity. It decides:\n• the approval matrix and the CTS limit (8% for PROMO types)\n• the product columns (Trade Case/Trade Deal also asks Minimum Qty and Free Goods, e.g. 10+1)\n• Account Support and Convention have no product list.' },
   { target: 'tasaf-objective', optional: true, title: 'Objective, Target Market, Channel',
     text: 'Why the activity is done, who it targets and through which channel. Pick "Others" to type your own.' },
   { target: 'tasaf-productCategory', optional: true, title: 'Product Category and Segment',
