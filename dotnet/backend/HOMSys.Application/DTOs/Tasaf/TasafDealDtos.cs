@@ -91,8 +91,24 @@ public class TasafDealPublishDto
     public DateTime? ApprovedAt { get; set; }
     public decimal TotalCost { get; set; }
     public List<string> BranchNames { get; set; } = [];
+    /// <summary>The TASAF's Branch(es) (user 2026-12-10: push each deal only to the branches that need it). The watcher
+    /// sends the zip to the TPAR folders whose WH is in a branch's Whs (Site.Cuwhsenos) or whose name is the branch's.</summary>
+    public List<TasafDealPublishBranchDto> Branches { get; set; } = [];
+    /// <summary>WHs an earlier revision went to (from PublishedFiles): a change / stop must reach them too, even when the
+    /// TASAF's branches have changed since.</summary>
+    public List<string> PublishedWhs { get; set; } = [];
     public List<TasafDealPublishCustomerDto> Customers { get; set; } = [];
     public List<TasafDealPublishProductDto> Products { get; set; } = [];
+}
+
+public class TasafDealPublishBranchDto
+{
+    /// <summary>Branch name as picked (Site name, or a scope such as "ALL BRANCHES").</summary>
+    public string Name { get; set; } = string.Empty;
+    /// <summary>True for an ALL / LUZON / VISAYAS / MINDANAO scope (no Site): every branch.</summary>
+    public bool Scope { get; set; }
+    /// <summary>The Site's customer WHs (Site.Cuwhsenos), e.g. ["43", "83"].</summary>
+    public List<string> Whs { get; set; } = [];
 }
 
 public class TasafDealPublishCustomerDto

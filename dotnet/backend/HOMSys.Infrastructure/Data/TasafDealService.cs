@@ -218,7 +218,7 @@ public class TasafDealService(AppDbContext db, ITasafPostEvalStarter postEvals, 
         var deals = await db.TasafDeals.AsNoTracking()
             .Include(d => d.Products)
             .Include(d => d.Tasaf!).ThenInclude(t => t.Customers)
-            .Include(d => d.Tasaf!).ThenInclude(t => t.Branches)
+            .Include(d => d.Tasaf!).ThenInclude(t => t.Branches).ThenInclude(b => b.Site)
             .Include(d => d.Tasaf!).ThenInclude(t => t.Steps)
             .Include(d => d.Tasaf!).ThenInclude(t => t.ProgramType)
             .Where(d => d.Status != TasafDealStatus.Published)
@@ -239,6 +239,13 @@ public class TasafDealService(AppDbContext db, ITasafPostEvalStarter postEvals, 
                 ProponentName = t.ProponentName, ApprovedBy = last?.UserName ?? "", ApprovedAt = t.DecidedAt,
                 TotalCost = t.TotalCost,
                 BranchNames = t.Branches.OrderBy(b => b.LineNo).Select(b => b.Name).ToList(),
+                Branches = t.Branches.OrderBy(b => b.LineNo).Select(b => new TasafDealPublishBranchDto
+                {
+                    Name = b.Site?.Name ?? b.Name, Scope = b.SiteId is null,
+                    Whs = (b.Site?.Cuwhsenos ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList()
+                }).ToList(),
+                PublishedWhs = System.Text.RegularExpressions.Regex.Matches(d.PublishedFiles, @"DL(\d+)T")
+                    .Select(m => m.Groups[1].Value).Distinct().ToList(),
                 Customers = t.Customers.OrderBy(c => c.LineNo)
                     .Select(c => new TasafDealPublishCustomerDto { CustKey = c.CustKey, CusName = c.CusName }).ToList(),
                 Products = d.Products.OrderBy(p => p.Id).Select(p =>
