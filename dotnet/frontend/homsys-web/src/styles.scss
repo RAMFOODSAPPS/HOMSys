@@ -1261,6 +1261,7 @@ app-pdc-page.pdcm-fill { display: flex; flex-direction: column; height: 100%; mi
   border-bottom: 1px solid var(--line2); flex-shrink: 0;
   .p-inputtext { height: 26px; font-size: 12px; padding: 0 7px; } }
 .ra-fi { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); white-space: nowrap; min-width: 0; }
+.file-miss { color: #b42318; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ra-link { cursor: pointer; color: var(--brand); font-size: 12.5px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ra-lnk { color: var(--brand); font-size: 11.5px; text-decoration: underline; cursor: pointer; }
 .ra-cr-act { display: flex; gap: 5px; flex-wrap: wrap; }

@@ -389,7 +389,9 @@ interface Action { label: string; kind: 'primary' | 'secondary' | 'danger'; run:
                     @for (a of d.attachments; track a.id) {
                       <button type="button" class="cll-file" (click)="viewFile(d.id, a.id)">
                         <span class="cll-ext pdcm-mono">{{ ext(a.fileName) }}</span>
-                        <span><b>{{ a.fileName }}</b><small>{{ a.size / 1024 | number:'1.0-0' }} KB · {{ a.uploadedBy }}</small></span>
+                        <span><b>{{ a.fileName }}</b>
+                          @if (a.missing) { <small class="file-miss">File missing — upload it again on the CR</small> }
+                          @else { <small>{{ a.size / 1024 | number:'1.0-0' }} KB · {{ a.uploadedBy }}</small> }</span>
                       </button>
                     } @empty { <div class="cll-nofile">No file attached yet</div> }
                   </div>

@@ -173,8 +173,7 @@ public partial class CollectionService
                 l.AdjustStatus, l.AdjustRemark, l.AdjustmentId, l.AcceptedAmount)).ToList();
             var adjs = ra.Adjustments.Where(a => a.CollectionId == c.Id).OrderByDescending(a => a.Id)
                 .Select(a => AdjToDto(u, a, ra.ChainName)).ToList();
-            var att = c.Attachments.OrderBy(a => a.Id).Select(a => new CollectionAttachmentDto(a.Id, a.FileName, a.ContentType, a.Size,
-                Utc(a.UploadedAt), a.UploadedBy, a.Kind, a.Note)).ToList();
+            var att = await AttachmentDtosAsync(u, c);
             var excel = c.Attachments.Where(IsRaExcel).MaxBy(a => a.Id);
             crs.Add(new RemittanceCrDto(c.Id, c.ReceiptNo, c.DcrNo, c.ReceiptDate, c.HomsDeptCode,
                 c.HomsDeptCode switch { 32 => "Luzon", 31 => "VisMin", _ => null }, c.Amount,

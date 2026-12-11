@@ -249,8 +249,7 @@ public partial class CollectionService(AppDbContext db, IAttachmentStore store, 
                 d.Type.ToString(), d.Amount, d.Reference, d.With2307, d.AcctNo, d.Description, d.AttachmentId,
                 d.HomsSentAt is { } hs ? Utc(hs) : null, DeductionReasons.Of(d).Code, d.IsReturn, d.RfcNo,
                 d.RfcLinkedAt is { } rl ? Utc(rl) : null, d.RfcLinkedBy)).ToList(),
-            c.Attachments.OrderBy(a => a.Id).Select(a => new CollectionAttachmentDto(a.Id, a.FileName, a.ContentType, a.Size,
-                Utc(a.UploadedAt), a.UploadedBy, a.Kind, a.Note)).ToList(),
+            await AttachmentDtosAsync(u, c),
             c.History.OrderBy(h => h.Id).Select(h => new CollectionHistoryDto(h.Action, h.FromStatus, h.ToStatus, h.Reason,
                 Utc(h.At), h.By)).ToList(),
             bms, c.MultiCustomer, bankLine,
@@ -1327,6 +1326,60 @@ public partial class CollectionService(AppDbContext db, IAttachmentStore store, 
         return await SaveDocsAsync(u, c);
     }
 
+    /// <summary>The collection's files, each flagged when its stored file is gone (before 2026-12-11 the live server kept
+    /// them on its temporary disk, wiped on every deploy) and whether this user may upload it again.</summary>
+    private async Task<List<CollectionAttachmentDto>> AttachmentDtosAsync(CollectionUser u, Collection c)
+    {
+        var list = c.Attachments.OrderBy(a => a.Id).ToList();
+        var gone = await Task.WhenAll(list.Select(async a => !await FileThereAsync(a)));
+        var canReupload = gone.Any(g => g) && await CanReuploadAsync(u, c);
+        return list.Select((a, i) => new CollectionAttachmentDto(a.Id, a.FileName, a.ContentType, a.Size,
+            Utc(a.UploadedAt), a.UploadedBy, a.Kind, a.Note, gone[i], gone[i] && canReupload)).ToList();
+    }
+
+    /// <summary>True unless the store says the file is gone (a storage hiccup counts as there: never flag by mistake).</summary>
+    private async Task<bool> FileThereAsync(CollectionAttachment a)
+    {
+        try { return await store.ExistsAsync(a.BlobPath); }
+        catch { return true; }
+    }
+
+    /// <summary>Who may put a lost file back: the branch's encoder, the verifiers, the Finance Manager, the RA encoder.</summary>
+    private async Task<bool> CanReuploadAsync(CollectionUser u, Collection c) =>
+        u.CanVerify || u.CanManage || u.CanEncodeRa || await CanWriteSiteAsync(u, c.SiteId);
+
+    /// <summary>
+    /// "Upload again" (user 2026-12-11): puts a file back into an attachment whose stored file is gone, in ANY status,
+    /// Voided included (the record keeps its documents). Only the file itself changes (name / type / size); what it is,
+    /// its note, the money, deposit and HOMS postings are untouched. A file still there can't be replaced this way.
+    /// </summary>
+    public async Task<(CollectionDto? dto, string? error)> ReuploadAttachmentAsync(CollectionUser u, int id, int attachmentId,
+        string fileName, Stream content, long length)
+    {
+        var c = await LoadAsync(id);
+        if (c is null || !await CanReadSiteAsync(u, c.SiteId)) return (null, "Collection not found.");
+        if (!await CanReuploadAsync(u, c)) return (null, "You can't update this collection's files.");
+        var a = c.Attachments.FirstOrDefault(x => x.Id == attachmentId);
+        if (a is null) return (null, "Attachment not found — refresh the page.");
+        if (await store.ExistsAsync(a.BlobPath)) return (null, "This file is still there — nothing to upload again.");
+
+        var raExcel = IsRaExcel(a);
+        var (file, error) = await CheckFileAsync(fileName, content, length, raExcel);
+        if (file is null) return (null, error);
+        var path = NewBlobPath(c, file.Ext);
+        await using (var ms = new MemoryStream(file.Bytes)) await store.SaveAsync(path, ms, file.Type);
+
+        var old = a.FileName;
+        var name = Path.GetFileName(fileName);
+        a.BlobPath = path;
+        a.FileName = name.Length > 200 ? name[..200] : name;
+        a.ContentType = file.Type;
+        a.Size = file.Bytes.Length;
+        History(c, "File uploaded again", null, null,
+            old.Equals(a.FileName, StringComparison.OrdinalIgnoreCase) ? a.FileName : $"{old} → {a.FileName}", u.Name);
+        return await SaveDocsAsync(u, c);
+    }
+
     /// <summary>Saves a file-only change (a document or its label) — the money, deposit and bank match are untouched.</summary>
     private async Task<(CollectionDto? dto, string? error)> SaveDocsAsync(CollectionUser u, Collection c)
     {
@@ -1334,33 +1387,41 @@ public partial class CollectionService(AppDbContext db, IAttachmentStore store, 
         return (await ToDtoAsync(u, (await LoadAsync(c.Id))!), null);
     }
 
-    /// <summary>Checks the file (size, type, real signature), stores it and adds it to the collection (not saved yet).</summary>
-    private async Task<(CollectionAttachment? a, string? error)> StoreAttachmentAsync(Collection c, string fileName, Stream content, long length, string user,
-        bool raExcel = false)
-    {
-        if (c.Attachments.Count >= MaxAttachments) return (null, $"At most {MaxAttachments} files per collection.");
-        if (length <= 0 || length > MaxAttachmentBytes) return (null, "Files must be 10 MB or smaller.");
+    private sealed record CheckedFile(byte[] Bytes, string Ext, string Type);
 
+    /// <summary>Size, type and the real file signature (not just the name). The RA Excel is kept with its CR (only through
+    /// the RA upload); anything else is a receipt soft copy.</summary>
+    private static async Task<(CheckedFile? file, string? error)> CheckFileAsync(string fileName, Stream content, long length, bool raExcel)
+    {
+        if (length <= 0 || length > MaxAttachmentBytes) return (null, "Files must be 10 MB or smaller.");
         var ext = Path.GetExtension(fileName);
-        // The RA Excel is kept with its CR (only through the RA upload); anything else is a receipt soft copy.
         if (!(raExcel ? RaExcelTypes : Allowed).TryGetValue(ext, out var kind))
             return (null, raExcel ? "Upload the RA as an Excel file (.xls or .xlsx)." : "Only PDF, JPG and PNG files are allowed.");
-
-        // Check the real file signature, not just the name.
         using var buffer = new MemoryStream();
         await content.CopyToAsync(buffer);
         var bytes = buffer.ToArray();
         if (bytes.Length < kind.Magic.Length || !bytes.AsSpan(0, kind.Magic.Length).SequenceEqual(kind.Magic))
             return (null, $"{Path.GetFileName(fileName)} is not a valid {ext.TrimStart('.').ToUpperInvariant()} file.");
+        return (new CheckedFile(bytes, ext.ToLowerInvariant(), kind.Type), null);
+    }
 
-        var path = $"collections/{c.CollectionKey:N}/{Guid.NewGuid():N}{ext.ToLowerInvariant()}";
-        buffer.Position = 0;
-        await store.SaveAsync(path, buffer, kind.Type);
+    private static string NewBlobPath(Collection c, string ext) => $"collections/{c.CollectionKey:N}/{Guid.NewGuid():N}{ext}";
+
+    /// <summary>Checks the file (size, type, real signature), stores it and adds it to the collection (not saved yet).</summary>
+    private async Task<(CollectionAttachment? a, string? error)> StoreAttachmentAsync(Collection c, string fileName, Stream content, long length, string user,
+        bool raExcel = false)
+    {
+        if (c.Attachments.Count >= MaxAttachments) return (null, $"At most {MaxAttachments} files per collection.");
+        var (file, error) = await CheckFileAsync(fileName, content, length, raExcel);
+        if (file is null) return (null, error);
+
+        var path = NewBlobPath(c, file.Ext);
+        await using (var ms = new MemoryStream(file.Bytes)) await store.SaveAsync(path, ms, file.Type);
 
         var name = Path.GetFileName(fileName);
         var a = new CollectionAttachment
         {
-            BlobPath = path, FileName = name.Length > 200 ? name[..200] : name, ContentType = kind.Type, Size = bytes.Length, UploadedBy = user,
+            BlobPath = path, FileName = name.Length > 200 ? name[..200] : name, ContentType = file.Type, Size = file.Bytes.Length, UploadedBy = user,
         };
         c.Attachments.Add(a);
         return (a, null);

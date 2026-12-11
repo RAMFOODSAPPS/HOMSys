@@ -273,6 +273,7 @@ const SHORT_MODE: Record<string, string> = { Cash: 'CASH', Check: 'CHEQUE',PostD
             (mousedown)="imgUrl() && dragStart($event, pv)" (mousemove)="dragMove($event, pv)" (mouseup)="dragEnd()" (mouseleave)="dragEnd()">
             @if (pdfUrl()) { <iframe [src]="pdfUrl()" title="Receipt"></iframe> }
             @else if (imgUrl()) { <img [src]="imgUrl()" alt="Receipt" draggable="false" [style.width.%]="zoom() * 100" [style.transform]="'rotate(' + rot() + 'deg)'" /> }
+            @else if (viewed()?.missing) { <span class="file-miss">File missing: {{ viewed()!.fileName }} — it can be uploaded again on the CR.</span> }
             @else { <span class="muted">{{ col() ? 'No soft copy attached.' : '' }}</span> }
           </div>
           }
@@ -579,6 +580,11 @@ export class CollectionVerifyPageComponent implements OnInit, OnDestroy {
   }
 
   preview(collectionId: number, attachmentId: number, contentType: string) {
+    if (this.col()?.attachments.find(a => a.id === attachmentId)?.missing) {
+      this.clearPreview();
+      this.viewing.set(attachmentId);
+      return;
+    }
     this.api.attachment(collectionId, attachmentId).subscribe(blob => {
       this.clearPreview();
       this.objectUrl = URL.createObjectURL(blob);

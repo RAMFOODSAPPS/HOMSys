@@ -240,6 +240,8 @@ export interface RemittanceAdjustmentDto {
 /** kind: what the file is (see ATTACHMENT_KINDS); note: a short label. */
 export interface CollectionAttachmentDto {
   id: number; fileName: string; contentType: string; size: number; uploadedAt: string; uploadedBy: string; kind: string; note: string | null;
+  /** The stored file is gone (live server kept files on a temporary disk until 2026-12-11); canReupload = "Upload again". */
+  missing?: boolean; canReupload?: boolean;
 }
 
 /** What an uploaded file is: the maintained list of supporting-document types (Finance Manager, user 2026-11-23).

@@ -142,6 +142,14 @@ export class CollectionService {
       return this.http.post<ApiResponse<CollectionDto>>(`${this.base}/${id}/attachments`, fd);
     }));
   }
+  /** "Upload again": puts back a file whose stored copy is gone (any status, Voided too). */
+  reuploadAttachment(id: number, attachmentId: number, file: File) {
+    return from(compressUpload(file)).pipe(switchMap(f => {
+      const fd = new FormData();
+      fd.append('file', f, f.name);
+      return this.http.post<ApiResponse<CollectionDto>>(`${this.base}/${id}/attachments/${attachmentId}/reupload`, fd);
+    }));
+  }
   /** Relabel a file: its kind and short note. */
   labelAttachment(id: number, attachmentId: number, kind: string, note: string | null) {
     return this.http.patch<ApiResponse<CollectionDto>>(`${this.base}/${id}/attachments/${attachmentId}`, { kind, note });

@@ -248,7 +248,12 @@ const ADJ_COLS_W = [34, 200];
                 <label class="ra-fi">DCR no.<input pInputText [(ngModel)]="edit(c).dcrNo" maxlength="9" class="mono w90" [disabled]="!r.canEdit" /></label>
                 <div class="ra-fi">OR date<p-datepicker [(ngModel)]="edit(c).receiptDate" dateFormat="mm/dd/yy" appendTo="body" styleClass="w120" inputStyleClass="mono" [disabled]="!r.canEdit" /></div>
                 <div class="ra-fi">RA Excel
-                  @if (c.excelFile; as x) { <a class="ra-link" (click)="open(c.id, x.id, x.fileName)">{{ x.fileName }}</a> }
+                  @if (c.excelFile; as x) {
+                    @if (x.missing) {
+                      <span class="file-miss">{{ x.fileName }} — file missing</span>
+                      @if (x.canReupload) { <label class="ra-lnk">Upload again<input type="file" accept=".xls,.xlsx" hidden (change)="reupload(c, x.id, $event)" /></label> }
+                    } @else { <a class="ra-link" (click)="open(c.id, x.id, x.fileName)">{{ x.fileName }}</a> }
+                  }
                   @if (r.canEdit) { <label class="ra-lnk">Replace<input type="file" accept=".xls,.xlsx" hidden (change)="replaceExcel(c, $event)" /></label> }
                 </div>
                 <span class="ra-grow"></span>
@@ -268,7 +273,11 @@ const ADJ_COLS_W = [34, 200];
                   @if (c.attachments.length) {
                     <div class="ra-files">
                       @for (a of c.attachments; track a.id) {
-                        <span><i class="pi pi-file"></i><a (click)="open(c.id, a.id, a.fileName)">{{ a.fileName }}</a>
+                        <span><i class="pi pi-file"></i>
+                          @if (a.missing) {
+                            <span class="file-miss">{{ a.fileName }} — file missing</span>
+                            @if (a.canReupload) { <label class="ra-lnk">Upload again<input type="file" accept=".pdf,.jpg,.jpeg,.png" hidden (change)="reupload(c, a.id, $event)" /></label> }
+                          } @else { <a (click)="open(c.id, a.id, a.fileName)">{{ a.fileName }}</a> }
                           @if (r.canEdit) { <i class="pi pi-times" pTooltip="Remove" (click)="removeFile(c, a.id)"></i> }</span>
                       }
                     </div>
@@ -833,6 +842,18 @@ export class RemittancePageComponent implements OnInit, OnDestroy {
     this.busy.set(true);
     this.cols.addAttachment(c.id, file).subscribe({
       next: () => { this.busy.set(false); this.load(this.ra()!.id); },
+      error: err => { this.busy.set(false); this.toast.add({ severity: 'error', summary: 'Attachment', detail: err?.error?.message ?? 'Upload failed.' }); }
+    });
+  }
+
+  /** "Upload again": the file behind this attachment is gone; put a copy back (any status, Voided too). */
+  reupload(c: RemittanceCrDto, attachmentId: number, e: Event) {
+    const input = e.target as HTMLInputElement, file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.busy.set(true);
+    this.cols.reuploadAttachment(c.id, attachmentId, file).subscribe({
+      next: () => { this.busy.set(false); this.load(this.ra()!.id); this.toast.add({ severity: 'success', summary: 'Attachment', detail: 'File uploaded again.' }); },
       error: err => { this.busy.set(false); this.toast.add({ severity: 'error', summary: 'Attachment', detail: err?.error?.message ?? 'Upload failed.' }); }
     });
   }

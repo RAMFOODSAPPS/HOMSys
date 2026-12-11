@@ -554,7 +554,17 @@ const NEW_KEY = '/collections';
                     <div class="file">
                       <div class="file-ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"></path><path d="M14 3v5h5"></path></svg></div>
                       <div class="file-txt">
-                        <a href="" (click)="$event.preventDefault(); view(a.id)">{{ a.fileName }}</a>
+                        @if (a.missing) {
+                          <span class="strong">{{ a.fileName }}</span>
+                          <span class="file-miss">File missing — upload it again
+                            @if (a.canReupload) {
+                              <input #re type="file" [accept]="reuploadAccept(a.fileName)" hidden (change)="reupload(a.id, re)" />
+                              <button type="button" class="upload" [disabled]="uploading()" (click)="re.click()">Upload again</button>
+                            }
+                          </span>
+                        } @else {
+                          <a href="" (click)="$event.preventDefault(); view(a.id)">{{ a.fileName }}</a>
+                        }
                         @if (c.canEdit || c.canUpdateDocs) {
                           <div class="file-kind">
                             <p-select [ngModel]="a.kind === 'Unspecified' ? null : a.kind" (ngModelChange)="relabel(a.id, $event, a.note)" [options]="kindOptionsFor(a.kind)"
@@ -1397,6 +1407,29 @@ export class CollectionPageComponent implements OnInit, OnDestroy {
         this.show(res.data!);
         this.toast.add({ severity: 'success', summary: 'Service Invoice', detail: 'Scanned copy uploaded.' });
         if (!res.data!.missingSiDocs) this.docsVisible = false;
+      },
+      error: err => this.fail(err, () => this.uploading.set(false))
+    });
+  }
+
+  /** An RA Excel goes back as Excel; every other file is a PDF / JPG / PNG soft copy. */
+  reuploadAccept(fileName: string) { return /\.xlsx?$/i.test(fileName) ? '.xls,.xlsx' : '.pdf,.jpg,.jpeg,.png'; }
+
+  /** "Upload again": the file behind this attachment is gone; put a copy back (any status, Voided too). */
+  reupload(attachmentId: number, input: HTMLInputElement) {
+    const c = this.col(), f = input.files?.[0];
+    input.value = '';
+    if (!c || !f) return;
+    if (f.size > 10 * 1024 * 1024) {
+      this.toast.add({ severity: 'warn', summary: 'Attachment', detail: `${f.name}: 10 MB at most.` });
+      return;
+    }
+    this.uploading.set(true);
+    this.api.reuploadAttachment(c.id, attachmentId, f).subscribe({
+      next: res => {
+        this.uploading.set(false);
+        this.show(res.data!);
+        this.toast.add({ severity: 'success', summary: 'Attachment', detail: 'File uploaded again.' });
       },
       error: err => this.fail(err, () => this.uploading.set(false))
     });

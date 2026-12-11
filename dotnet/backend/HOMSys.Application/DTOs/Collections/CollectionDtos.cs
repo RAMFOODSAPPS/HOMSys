@@ -76,9 +76,11 @@ public record CollectionDeductionDto(int Id, int PostedInvoiceId, int DocNo, str
     string? Reason = null,
     bool IsReturn = false, int? RfcNo = null, DateTime? RfcLinkedAt = null, string? RfcLinkedBy = null);   // return → its RFC (CNC follow-up)
 
-/// <summary>Kind: see AttachmentKinds (DepositSlip, CustomerSlip, ServiceInvoice, ...); Note: a short label.</summary>
+/// <summary>Kind: see AttachmentKinds (DepositSlip, CustomerSlip, ServiceInvoice, ...); Note: a short label.
+/// Missing = the stored file is gone (the live server kept files on its temporary disk until 2026-12-11);
+/// CanReupload = this user may put it back ("Upload again", any status, Voided too).</summary>
 public record CollectionAttachmentDto(int Id, string FileName, string ContentType, long Size, DateTime UploadedAt, string UploadedBy,
-    string Kind = "Unspecified", string? Note = null);
+    string Kind = "Unspecified", string? Note = null, bool Missing = false, bool CanReupload = false);
 
 public record AttachmentLabelDto(string? Kind, string? Note);
 

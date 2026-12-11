@@ -34,6 +34,9 @@ public class BlobAttachmentStore(string connectionString, string containerName) 
 
     public async Task DeleteAsync(string path, CancellationToken ct = default) =>
         await (await ContainerAsync(ct)).GetBlobClient(path).DeleteIfExistsAsync(cancellationToken: ct);
+
+    public async Task<bool> ExistsAsync(string path, CancellationToken ct = default) =>
+        (await (await ContainerAsync(ct)).GetBlobClient(path).ExistsAsync(ct)).Value;
 }
 
 /// <summary>Dev / local-test store under a plain folder (never used when a blob connection string is set).</summary>
@@ -67,4 +70,6 @@ public class LocalAttachmentStore(string root) : IAttachmentStore
         if (File.Exists(full)) File.Delete(full);
         return Task.CompletedTask;
     }
+
+    public Task<bool> ExistsAsync(string path, CancellationToken ct = default) => Task.FromResult(File.Exists(Full(path)));
 }

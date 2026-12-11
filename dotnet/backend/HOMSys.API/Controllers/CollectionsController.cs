@@ -121,6 +121,16 @@ public class CollectionsController(CollectionService collections) : ControllerBa
         return Result(await collections.AddDeductionDocumentAsync(Me, id, deductionId, file.FileName, stream, file.Length));
     }
 
+    /// <summary>"Upload again": a file whose stored copy is gone, in any status (Voided too); the service checks who may.</summary>
+    [HttpPost("{id:int}/attachments/{attachmentId:int}/reupload"), Authorize(Policy = "collections-any")]
+    [RequestSizeLimit(CollectionService.MaxAttachmentBytes + 1024 * 1024)]
+    public async Task<IActionResult> ReuploadAttachment(int id, int attachmentId, IFormFile? file)
+    {
+        if (file is null) return BadRequest(new { success = false, message = "Choose a file." });
+        await using var stream = file.OpenReadStream();
+        return Result(await collections.ReuploadAttachmentAsync(Me, id, attachmentId, file.FileName, stream, file.Length));
+    }
+
     [HttpDelete("{id:int}/attachments/{attachmentId:int}"), Authorize(Policy = "collections-encode")]
     public async Task<IActionResult> DeleteAttachment(int id, int attachmentId) => Result(await collections.DeleteAttachmentAsync(Me, id, attachmentId));
 
