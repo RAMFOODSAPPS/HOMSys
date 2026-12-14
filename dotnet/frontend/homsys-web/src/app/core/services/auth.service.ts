@@ -2,7 +2,7 @@ import { Injectable, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { tap } from 'rxjs/operators';
+import { retry, tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { LoginRequest, ChangePasswordRequest, AuthResponse, UserInfo, ApiResponse } from '../models/auth.model';
 
@@ -51,7 +51,17 @@ export class AuthService {
   refresh() {
     return this.http
       .post<ApiResponse<AuthResponse>>(`${environment.apiUrl}/auth/refresh`, {}, { withCredentials: true })
-      .pipe(tap(res => { if (res.success && res.data) this.setSession(res.data); }));
+      .pipe(
+        // The refresh cookie rotates and is shared by every tab / the installed app: if another window
+        // rotated it a moment ago, this one sent the old cookie. One retry sends the new one.
+        retry({ count: 1, delay: 500 }),
+        tap(res => { if (res.success && res.data) this.setSession(res.data); }));
+  }
+
+  /** This window's refresh failed: sign it out WITHOUT revoking the shared cookie other windows still use. */
+  endSession() {
+    this.clearSession();
+    this.router.navigate(['/login']);
   }
 
   logout() {

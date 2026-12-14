@@ -200,7 +200,9 @@ export class TasafListPageComponent implements OnInit, OnDestroy {
   protected noSelection = signal(true);
   protected selected: TasafListItem | null = null;
 
-  protected view = signal<View>((localStorage.getItem(VIEW_KEY) as View) || 'all');
+  // ?view=action = the installed "My Approvals" desktop app's start page (manifest.webmanifest).
+  protected view = signal<View>(new URLSearchParams(location.search).get('view') === 'action'
+    ? 'action' : (localStorage.getItem(VIEW_KEY) as View) || 'all');
 
   protected views = computed(() => {
     const n = this.all().filter(t => t.awaitingMe).length;

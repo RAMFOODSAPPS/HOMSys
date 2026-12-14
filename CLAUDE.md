@@ -675,7 +675,18 @@ group; a group flagged `TasafSalesGroup.DashboardByArea` — LKA, seeded; user d
 Area of the TASAF's own Area field: NCR, North Luzon, South Luzon, Visayas, West / Central Mindanao) and **By Account
 Chain**. A TASAF with several chains / areas splits its amount evenly. Budgets (`TasafBudgets`: Year + SalesGroupId +
 ChainId or AreaId, both null = the group's own; unique index without filter so NULLs count as equal) are typed on the page with Edit budgets (`tasaf-masters` / Admin); a group without
-its own budget shows its chains' total. Export › Excel gives both views on one sheet.
+its own budget shows its chains' total. Export › Excel gives both views on one sheet, laid out like the page (two-row
+maroon header, TOTAL rows, red negatives): built server-side by `TasafDashboardExcelBuilder` (ClosedXML; the client
+`xlsx` library can't style), `GET api/tasaf-dashboard/export?year=`, same data and scope as the page.
+
+## "My Approvals" desktop app (installable PWA)
+
+`public/manifest.webmanifest` makes HOMSys installable (Edge ⋯ › Apps › Install, or Chrome's install icon); it opens on
+`/tasafs/list?view=action` (the list's "Awaiting my action" view). The bell's 60 s poll keeps running while minimized
+and raises a Windows pop-up + taskbar badge for unread "… for your approval" notifications (`NotificationService`).
+No service worker / Web Push: nothing pops up while the app is closed. `tools/install-my-approvals.ps1 -Url` makes a
+desktop shortcut (`--app=`) instead. The refresh cookie rotates and is shared by every tab and the app, so
+`AuthService.refresh()` retries once and a failed refresh signs out only that window (`endSession`, not `logout`).
 
 ## RDP sales + UBA dashboard (Distributor Partners)
 

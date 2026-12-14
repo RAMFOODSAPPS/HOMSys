@@ -375,14 +375,13 @@ export class TasafDashboardPageComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Server-built Excel in the page's own layout (the client xlsx library can't write colours / merged headers). */
   exportExcel() {
-    const headers = ['View', 'Sales Group', 'Account Chain / Area', 'Approved Annual Budget', 'TASAF Created (No.)', 'TASAF Created (Amount)',
-      'TASAF Approved (No.)', 'TASAF Approved (Amount)', 'TASAF Completed (No.)', 'TASAF Completed (with TPAR)',
-      'TASAF Closed (No.)', 'TASAF Closed (Actual Spend)', 'Balance Budget'];
-    const line = (view: string, r: TasafDashboardRow): (string | number | null)[] => [view, r.salesGroup, r.chain ?? r.area ?? '', r.budget,
-      r.createdCount, r.createdAmount, r.approvedCount, r.approvedAmount, r.completedCount, r.completedAmount, r.closedCount, r.closedAmount, r.balance];
-    const rows = [...this.rows('group').map(r => line('By Sales Group', r)), ...this.rows('chain').map(r => line('By Account Chain', r))];
-    this.exporter.exportExcelRows(`TASAF Budget Dashboard ${this.year()}`, `${this.year()}`, headers, rows, [3, 5, 7, 9, 11, 12]);
+    const y = this.year(); if (!y) return;
+    this.api.export(y).subscribe({
+      next: res => this.exporter.saveResponse(res, `TASAF Budget Dashboard ${y}.xlsx`),
+      error: err => this.fail(err, 'Export failed.')
+    });
   }
 
   private fail(err: any, fallback: string) {

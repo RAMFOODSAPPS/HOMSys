@@ -1,4 +1,5 @@
 using HOMSys.Application.DTOs.Tasaf;
+using HOMSys.Application.Services;
 using HOMSys.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -18,6 +19,15 @@ public class TasafDashboardController(TasafDashboardService service) : Controlle
     [HttpGet]
     public async Task<IActionResult> Get([FromQuery] int? year) =>
         Ok(new { success = true, data = await service.GetAsync(year) });
+
+    /// <summary>Excel laid out like the page (same data and scope as Get).</summary>
+    [HttpGet("export")]
+    public async Task<IActionResult> Export([FromQuery] int? year)
+    {
+        var d = await service.GetAsync(year);
+        return File(TasafDashboardExcelBuilder.Build(d), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            $"TASAF Budget Dashboard {d.Year}.xlsx");
+    }
 
     /// <summary>Enters a budget change for approval (Admin / TMM).</summary>
     [HttpPut("budgets")]

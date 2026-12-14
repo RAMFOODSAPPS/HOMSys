@@ -24,7 +24,8 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         }
         return (refreshInProgress$ as Observable<unknown>).pipe(
           switchMap(() => next(req.clone({ setHeaders: { Authorization: `Bearer ${auth.getAccessToken()}` }, withCredentials: true }))),
-          catchError(e => { auth.logout(); return throwError(() => e); })
+          // Not logout(): that revokes the cookie the other tabs / installed app share.
+          catchError(e => { auth.endSession(); return throwError(() => e); })
         );
       }
       return throwError(() => err);

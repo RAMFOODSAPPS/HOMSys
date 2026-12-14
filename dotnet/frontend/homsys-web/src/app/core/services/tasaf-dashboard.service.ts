@@ -64,6 +64,10 @@ export class TasafDashboardService {
   get(year?: number | null) {
     return this.http.get<ApiResponse<TasafDashboard>>(this.base, { params: year ? { year } : {} });
   }
+  /** Excel laid out like the page (built by the API). */
+  export(year: number) {
+    return this.http.get(`${this.base}/export`, { params: { year }, observe: 'response', responseType: 'blob' });
+  }
   /** Enters a budget change; it takes effect when approved. */
   saveBudgets(year: number, reason: string, items: TasafBudgetItem[]) {
     return this.http.put<ApiResponse<unknown>>(`${this.base}/budgets`, { year, reason, items });
