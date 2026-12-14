@@ -685,7 +685,7 @@ maroon header, TOTAL rows, red negatives): built server-side by `TasafDashboardE
 `/tasafs/list?view=action` (the list's "Awaiting my action" view). The bell's 60 s poll keeps running while minimized
 and raises a Windows pop-up + taskbar badge for unread "… for your approval" notifications (`NotificationService`).
 No service worker / Web Push: nothing pops up while the app is closed. `tools/install-my-approvals.ps1 -Url` makes a
-desktop shortcut (`--app=`) instead. The refresh cookie rotates and is shared by every tab and the app, so
+desktop shortcut (`--app=`) instead. The top bar's **Install app** button (`main.ts` keeps the browser's `beforeinstallprompt`) opens the install window, since Edge often hides its own address-bar icon. The refresh cookie rotates and is shared by every tab and the app, so
 `AuthService.refresh()` retries once and a failed refresh signs out only that window (`endSession`, not `logout`).
 
 ## RDP sales + UBA dashboard (Distributor Partners)

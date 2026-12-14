@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { AuthService } from '../../core/services/auth.service';
 import { LayoutService } from '../../core/services/layout.service';
 import { TabBarService } from '../../core/services/tab-bar.service';
@@ -36,6 +36,11 @@ import { NotificationBellComponent } from './notification-bell.component';
 
       <!-- User info -->
       <div class="topbar-right">
+        @if (installable()) {
+          <button class="install-btn" (click)="install()" title="Install HOMSys as a desktop app: opens on the TASAFs waiting for your approval">
+            <i class="pi pi-download"></i><span>Install app</span>
+          </button>
+        }
         <app-notification-bell />
         <div class="user-avatar">{{ initials() }}</div>
         <div class="user-info">
@@ -156,8 +161,16 @@ import { NotificationBellComponent } from './notification-bell.component';
       white-space: nowrap;
     }
 
+    .install-btn {
+      display: flex; align-items: center; gap: .35rem;
+      background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.35);
+      border-radius: 4px; padding: .25rem .6rem; font-size: .75rem; font-weight: 600; cursor: pointer;
+    }
+    .install-btn:hover { background: rgba(255,255,255,0.25); }
+
     @media (max-width: 960px) {
       .user-info { display: none; }
+      .install-btn span { display: none; }
     }
 
     @media (max-width: 480px) {
@@ -173,6 +186,30 @@ export class TopbarComponent {
   protected activeTab = computed(() =>
     this.tabBar.tabs().find(t => t.key === this.tabBar.activeKey())
   );
+
+  /** True while the browser offers to install HOMSys (prompt caught in main.ts); gone once installed / in the app. */
+  protected installable = signal(!!(window as any).__installPrompt);
+
+  constructor() {
+    const sync = () => this.installable.set(!!(window as any).__installPrompt);
+    const installed = () => { (window as any).__installPrompt = null; sync(); };
+    window.addEventListener('homsys-installable', sync);
+    window.addEventListener('appinstalled', installed);
+    inject(DestroyRef).onDestroy(() => {
+      window.removeEventListener('homsys-installable', sync);
+      window.removeEventListener('appinstalled', installed);
+    });
+  }
+
+  async install() {
+    const prompt = (window as any).__installPrompt;
+    if (!prompt) return;
+    prompt.prompt();
+    await prompt.userChoice;
+    // The browser's prompt works only once: after "Install" it's gone; after "Cancel" it comes back on the next load.
+    (window as any).__installPrompt = null;
+    this.installable.set(false);
+  }
 
   initials() {
     const u = this.auth.user();
