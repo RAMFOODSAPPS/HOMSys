@@ -22,7 +22,7 @@ public class TasafsController(TasafService service, SalesOrderService salesOrder
 
     [HttpGet("search/customer")]
     public async Task<IActionResult> SearchCustomers([FromQuery] string? term) =>
-        Ok(new { success = true, data = await salesOrderService.SearchCustomersAsync(term ?? "", take: 50) });
+        Ok(new { success = true, data = await service.SearchCustomersAsync(term ?? "") });
 
     /// <summary>Cust Key dropdown: stores of the picked chains (listed, else name keywords) and branches (else areas).</summary>
     [HttpGet("customer-options")]

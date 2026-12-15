@@ -308,6 +308,8 @@ public class TasafFormOptionsDto
     /// limited to them; empty = every group (admins, View All, or a user in no group).
     /// </summary>
     public List<int> MySalesGroupIds { get; set; } = [];
+    /// <summary>Branch encoder (BA, permission tasaf-own-only): Branches = their own branch(es) only, no ALL … scopes.</summary>
+    public bool OwnBranchOnly { get; set; }
 }
 
 /// <summary>A product master category as a TASAF Sub-Category option: "2a" · Peas · Green Peas.</summary>

@@ -25,6 +25,8 @@ public class TasafDashboardService(AppDbContext db, IHttpContextAccessor http, N
     private bool Has(string key) => User?.HasClaim("permission", key) == true;
     private bool IsAdmin => User?.IsInRole("Admin") == true;
     private bool FullView => IsAdmin || Has("tasaf-dashboard");
+    /// <summary>Branch encoder (BA, tasaf-own-only): the figures of the TASAFs they encoded only, no budget.</summary>
+    private bool OwnOnly => !FullView && HOMSys.Application.Services.TasafAccess.IsOwnOnly(User);
     private bool CanEditBudget => IsAdmin || Has("tasaf-budget-edit");
     private bool CanApproveBudget => IsAdmin || Has("tasaf-budget-approve");
     private bool SeesChanges => FullView || CanEditBudget || CanApproveBudget;
@@ -36,8 +38,11 @@ public class TasafDashboardService(AppDbContext db, IHttpContextAccessor http, N
     {
         var y = year ?? DateTime.UtcNow.AddHours(8).Year;
 
+        var ownOnly = OwnOnly;
+        var me = Me;
         var all = await db.Tasafs.AsNoTracking()
             .Where(t => t.Status != TasafStatus.Draft && t.Status != TasafStatus.Cancelled)
+            .Where(t => !ownOnly || t.ProponentUserId == me)
             .Select(t => new
             {
                 t.Status, t.SalesGroupId, t.TotalCost, t.StartDate, t.CreatedAt,
@@ -53,13 +58,14 @@ public class TasafDashboardService(AppDbContext db, IHttpContextAccessor http, N
             .Select(t => new Item(t.Status, t.SalesGroupId, t.TotalCost, t.Tpar, t.Actual, t.Chains.Distinct().ToList(), t.Areas.Distinct().ToList()))
             .ToList();
 
-        var budgets = await db.TasafBudgets.AsNoTracking().Where(b => b.Year == y).ToListAsync();
+        // The budget is confidential: a branch encoder gets none (nor its years).
+        var budgets = ownOnly ? [] : await db.TasafBudgets.AsNoTracking().Where(b => b.Year == y).ToListAsync();
         var groups = await db.TasafSalesGroups.AsNoTracking().OrderBy(g => g.SortOrder).ThenBy(g => g.Id).ToListAsync();
         var chains = await db.TasafChains.AsNoTracking().OrderBy(c => c.SortOrder).ThenBy(c => c.Id).ToListAsync();
         var areas = await db.TasafAreas.AsNoTracking().OrderBy(a => a.SortOrder).ThenBy(a => a.Id).ToListAsync();
 
         var years = all.Select(t => YearOf(t.StartDate, t.CreatedAt))
-            .Concat(await db.TasafBudgets.Select(b => b.Year).Distinct().ToListAsync())
+            .Concat(ownOnly ? [] : await db.TasafBudgets.Select(b => b.Year).Distinct().ToListAsync())
             .Append(DateTime.UtcNow.AddHours(8).Year).Append(y)
             .Distinct().OrderByDescending(v => v).ToList();
 
@@ -152,6 +158,19 @@ public class TasafDashboardService(AppDbContext db, IHttpContextAccessor http, N
             Year = y, Years = years, CanEditBudget = CanEditBudget, CanApproveBudget = CanApproveBudget,
             BySalesGroup = bySalesGroup, ByChain = byChain
         };
+        if (ownOnly)
+        {
+            // Only the rows their own TASAFs fill in; budget / balance blank.
+            static bool Used(TasafDashboardRowDto r) => r.CreatedCount > 0;
+            dto.BySalesGroup = dto.BySalesGroup.Where(Used).ToList();
+            dto.ByChain = dto.ByChain.Where(Used).ToList();
+            foreach (var r in dto.BySalesGroup.Concat(dto.ByChain)) { r.Budget = 0; r.BudgetEntered = null; r.Balance = 0; }
+            dto.HideBudget = true;
+            dto.CanEditBudget = dto.CanApproveBudget = false;
+            dto.Scope = "limited";
+            dto.ScopeNote = "Your own TASAFs only (the budget is not shown)";
+            return dto;
+        }
         if (!FullView) await LimitAsync(dto, groups, chains, areas);
         if (SeesChanges)
         {

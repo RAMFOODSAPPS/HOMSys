@@ -252,7 +252,7 @@ import { LayoutService } from '../../core/services/layout.service';
             </a>
           </li>
         }
-        @if (auth.isAdmin() || auth.hasPermission('tasaf-dashboard') || auth.hasPermission('tasaf-budget-view') || auth.hasPermission('tasaf-budget-edit') || auth.hasPermission('tasaf-budget-approve')) {
+        @if (auth.isAdmin() || auth.hasPermission('tasaf-dashboard') || auth.hasPermission('tasaf-budget-view') || auth.hasPermission('tasaf-budget-edit') || auth.hasPermission('tasaf-budget-approve') || auth.hasPermission('tasaf-own-only')) {
           <li>
             <a routerLink="/tasaf-dashboard" routerLinkActive="active" (click)="onNavClick()">
               <i class="pi pi-chart-bar"></i>

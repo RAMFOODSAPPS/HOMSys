@@ -2554,6 +2554,13 @@ namespace HOMSys.Infrastructure.Migrations
                             Description = "Approve or reject TASAF budget changes before they take effect (COO)",
                             Key = "tasaf-budget-approve",
                             Name = "TASAF Budget Approval"
+                        },
+                        new
+                        {
+                            Id = 37,
+                            Description = "Branch encoder (BA): files TASAFs for their own branch only and, in every TASAF module (TASAF List, TPAR, Worksheets, Post Evaluation), sees only the TASAFs they encoded",
+                            Key = "tasaf-own-only",
+                            Name = "TASAF: Own TASAFs Only"
                         });
                 });
 

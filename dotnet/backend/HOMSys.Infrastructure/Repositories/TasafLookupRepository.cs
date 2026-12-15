@@ -90,6 +90,9 @@ public class TasafLookupRepository(AppDbContext db) : ITasafLookupRepository
     public async Task<List<int>> GetSalesGroupIdsOfUserAsync(int userId) =>
         await db.TasafSalesGroupUsers.Where(m => m.UserId == userId).Select(m => m.SalesGroupId).ToListAsync();
 
+    public async Task<List<int>> GetServicingSiteIdsAsync(int userId) =>
+        await db.UserServicingBranches.AsNoTracking().Where(b => b.UserId == userId).Select(b => b.SiteId).ToListAsync();
+
     public async Task<List<TasafApprover>> GetApproversAsync() =>
         await db.TasafApprovers.AsNoTracking().ToListAsync();
 

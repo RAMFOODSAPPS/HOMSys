@@ -31,12 +31,15 @@ public class TparService(
     private string CurrentUser => Principal?.FindFirstValue(ClaimTypes.Name) ?? "system";
     private int CurrentUserId => int.TryParse(Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : 0;
     private bool IsAdmin => Principal?.IsInRole("Admin") ?? false;
+    /// <summary>Branch encoder (BA): TPAR pages show only the TASAFs they encoded (<see cref="TasafAccess"/>).</summary>
+    private bool OwnOnly => TasafAccess.IsOwnOnly(Principal);
+    private bool Sees(Tasaf t) => !OwnOnly || t.ProponentUserId == CurrentUserId;
 
     public async Task<List<TparTasafDto>> GetTasafsAsync(bool includeCompleted)
     {
         var sites = await repo.GetActiveSitesAsync();
         var mine = await MyServicingAsync();
-        return (await repo.GetTasafsAsync(includeCompleted)).Select(t => new TparTasafDto
+        return (await repo.GetTasafsAsync(includeCompleted)).Where(Sees).Select(t => new TparTasafDto
         {
             Id = t.Id, RefNo = t.RefNo, Title = t.Title, Status = t.Status,
             SalesGroupName = t.SalesGroup?.Name, ProgramTypeName = t.ProgramType?.Name, ProponentName = t.ProponentName,
@@ -50,11 +53,11 @@ public class TparService(
     /// <summary>One TPAR (for the form).</summary>
     public async Task<TparDto?> GetAsync(int id) =>
         await repo.GetTasafIdAsync(id) is { } tasafId && await repo.GetTasafAsync(tasafId) is { } t
-            && t.Tpars.FirstOrDefault(p => p.Id == id) is { } p
+            && Sees(t) && t.Tpars.FirstOrDefault(p => p.Id == id) is { } p
             ? ToDto(p, t, CurrentUserId, IsAdmin) : null;
 
     public async Task<List<TparDto>> GetListAsync(int? tasafId) =>
-        (await repo.GetListAsync(tasafId)).Select(p => ToDto(p, p.Tasaf!, CurrentUserId, IsAdmin)).ToList();
+        (await repo.GetListAsync(tasafId)).Where(p => Sees(p.Tasaf!)).Select(p => ToDto(p, p.Tasaf!, CurrentUserId, IsAdmin)).ToList();
 
     /// <summary>New TPAR, saved as Draft (it holds its amount from now on).</summary>
     public Task<(TparDto? dto, string? error)> CreateAsync(SaveTparDto dto)
@@ -65,7 +68,7 @@ public class TparService(
         return repo.InTasafLockAsync(dto.TasafId, async () =>
         {
             var t = await repo.GetTasafAsync(dto.TasafId);
-            if (t is null) return (null, TasafNotFound);
+            if (t is null || !Sees(t)) return (null, TasafNotFound);
             if (t.Status != TasafStatus.Approved)
                 return (null, $"TPARs can be added only to an Approved TASAF ({t.RefNo} is {t.Status}).");
             if (await repo.TparNoUsedOnAsync(no, null) is { } on) return (null, $"TPAR No. {no} is already used on TASAF {on}.");
@@ -201,7 +204,7 @@ public class TparService(
         {
             var t = await repo.GetTasafAsync(tasafId.Value);
             var p = t?.Tpars.FirstOrDefault(x => x.Id == id);
-            if (t is null || p is null) return (null, NotFound);
+            if (t is null || p is null || !Sees(t)) return (null, NotFound);
             if (t.Status != TasafStatus.Approved)
                 return (null, $"TASAF {t.RefNo} is {t.Status} — its TPARs can't be {verb}{(t.Status == TasafStatus.Completed ? " unless an Admin reopens it" : "")}.");
             if (!(IsAdmin || p.CreatedByUserId == CurrentUserId))

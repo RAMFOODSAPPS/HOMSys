@@ -1,5 +1,6 @@
 ﻿using System.Security.Claims;
 using HOMSys.Application.DTOs.Tasaf;
+using HOMSys.Application.DTOs.SalesOrders;
 using HOMSys.Application.Interfaces;
 using HOMSys.Domain.Entities;
 using Microsoft.AspNetCore.Http;
@@ -32,6 +33,58 @@ public class TasafService(
     private int CurrentUserId => int.TryParse(Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : 0;
     private bool CanViewAll => Principal?.HasClaim("permission", "tasaf-view-all") ?? false;
     private bool IsAdmin => Principal?.IsInRole("Admin") ?? false;
+    /// <summary>Branch encoder (BA): own branch on the form, only their own TASAFs everywhere (<see cref="TasafAccess"/>).</summary>
+    private bool OwnOnly => TasafAccess.IsOwnOnly(Principal);
+
+    /// <summary>A branch encoder's branches: their servicing branches (Users page), else their own Site; empty = none set.</summary>
+    private async Task<HashSet<int>> MySitesAsync()
+    {
+        var ids = (await lookups.GetServicingSiteIdsAsync(CurrentUserId)).ToHashSet();
+        if (ids.Count == 0 && await users.GetByIdAsync(CurrentUserId) is { SiteId: int site }) ids.Add(site);
+        return ids;
+    }
+
+    /// <summary>Branch encoder: the picked branches that are theirs, else all of theirs. Others: as picked.</summary>
+    private async Task<IReadOnlyList<int>> ClampSitesAsync(IReadOnlyList<int> siteIds)
+    {
+        if (!OwnOnly) return siteIds;
+        var mine = await MySitesAsync();
+        var keep = siteIds.Where(mine.Contains).ToList();
+        return keep.Count > 0 ? keep : mine.ToList();
+    }
+
+    /// <summary>Site codes of a branch encoder's branches (listed chain stores carry the servicing branch code); null = not one.</summary>
+    private async Task<HashSet<string>?> MySiteCodesAsync()
+    {
+        if (!OwnOnly) return null;
+        var mine = await MySitesAsync();
+        return (await sites.GetAllAsync()).Where(s => mine.Contains(s.Id)).Select(s => s.Code)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static bool InScope(Customer c, CustomerBranchScope s) =>
+        s.WhseNos.Contains(c.WhseNo)
+        || (s.Folders.Contains(c.Branch, StringComparer.OrdinalIgnoreCase) && !s.ClaimedWhseNos.Contains(c.WhseNo));
+
+    /// <summary>
+    /// Free customer search on the form (chains without a store list). A branch encoder searches only the customers of
+    /// their own branch (by name, or an exact Cust Key); everyone else searches every customer.
+    /// </summary>
+    public async Task<IEnumerable<CustomerSuggestionDto>> SearchCustomersAsync(string term)
+    {
+        term = (term ?? "").Trim();
+        if (!OwnOnly) return await customers.SearchAsync(term, 50);
+        var mine = await MySitesAsync();
+        if (mine.Count == 0 || term.Length < 2) return [];
+        var scope = await BranchScopeAsync([], mine.ToList());
+        if (scope is null) return [];
+        var list = (await customers.MatchAsync([term], scope, take: 50))
+            .Select(c => new CustomerSuggestionDto { CustKey = c.CustKey, CusName = c.CusName }).ToList();
+        if (await customers.GetByCustKeyAsync(term) is { } byKey && InScope(byKey, scope)
+            && list.All(c => !c.CustKey.Trim().Equals(byKey.CustKey.Trim(), StringComparison.OrdinalIgnoreCase)))
+            list.Insert(0, new CustomerSuggestionDto { CustKey = byKey.CustKey.Trim(), CusName = byKey.CusName.Trim() });
+        return list;
+    }
 
     // ── Read ──────────────────────────────────────────────────
     public async Task<TasafFormOptionsDto> GetOptionsAsync()
@@ -53,12 +106,15 @@ public class TasafService(
                 })
                 .ToList();
         }
+        var mine = OwnOnly ? await MySitesAsync() : null;
         dto.Branches = (await sites.GetAllAsync())
-            .Where(s => s.IsActive)
+            .Where(s => s.IsActive && (mine is null || mine.Contains(s.Id)))
             .OrderBy(s => s.Name)
             .Select(s => new TasafBranchDto { SiteId = s.Id, Name = s.Name, Code = s.Code })
-            .Concat(BranchScopes.Select(b => new TasafBranchDto { Name = b }))
+            // A branch encoder files for their own branch only: no ALL … scopes.
+            .Concat(mine is null ? BranchScopes.Select(b => new TasafBranchDto { Name = b }) : [])
             .ToList();
+        dto.OwnBranchOnly = mine is not null;
         dto.SubCategories = await SubCategoryOptionsAsync();
         dto.MySalesGroupIds = await OwnSalesGroupIdsAsync(CurrentUserId);
         return dto;
@@ -66,6 +122,7 @@ public class TasafService(
 
     public async Task<List<TasafListItemDto>> GetListAsync() =>
         (await repo.GetListAsync(CanViewAll ? null : CurrentUserId))
+            .Where(t => !OwnOnly || t.ProponentUserId == CurrentUserId)
             .Select(t => new TasafListItemDto
             {
                 CurrentRoleCode     = CurrentStep(t)?.RoleCode,
@@ -118,6 +175,8 @@ public class TasafService(
     public async Task<(List<CustomerMatchInfo> customers, bool filtered, List<string>? siteCodes)> GetCustomerOptionsAsync(
         IReadOnlyList<int> chainIds, IReadOnlyList<int> areaIds, IReadOnlyList<int> siteIds, int? salesGroupId = null)
     {
+        siteIds = await ClampSitesAsync(siteIds);
+        if (OwnOnly && siteIds.Count == 0) return ([], true, []); // branch encoder with no branch set: nothing to offer
         var listed = new List<TasafChainCustomer>();
         var fragments = new List<string>();
         foreach (var cid in chainIds.Distinct())
@@ -154,7 +213,9 @@ public class TasafService(
         var group = await SalesGroupCodeAsync(salesGroupId);
         var inArea = listed.Where(c => (areaNames.Count == 0 || areaNames.Contains(c.AreaName))
             && (group is null || c.SalesGroup.Equals(group, StringComparison.OrdinalIgnoreCase))).ToList();
-        var siteCodes = inArea.Select(c => c.SiteCode).Where(s => s.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var mineCodes = await MySiteCodesAsync();
+        var siteCodes = inArea.Select(c => c.SiteCode).Where(s => s.Length > 0 && (mineCodes is null || mineCodes.Contains(s)))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
         var allSites = (await sites.GetAllAsync()).ToList();
         var siteNames = allSites.GroupBy(s => s.Code, StringComparer.OrdinalIgnoreCase)
@@ -183,6 +244,9 @@ public class TasafService(
     /// </summary>
     public async Task<Dictionary<int, int>?> GetChainStoreCountsAsync(IReadOnlyList<int> areaIds, IReadOnlyList<int> siteIds, int? salesGroupId = null)
     {
+        siteIds = await ClampSitesAsync(siteIds);
+        if (OwnOnly && siteIds.Count == 0) return [];
+        var mineCodes = await MySiteCodesAsync();
         var scope = await BranchScopeAsync(areaIds, siteIds);
         var areaNames = await AreaNamesAsync(areaIds);
         var group = await SalesGroupCodeAsync(salesGroupId);
@@ -194,7 +258,8 @@ public class TasafService(
             if (listed.TryGetValue(chain.Id, out var rows))
             {
                 counts[chain.Id] = rows.Where(r => (areaNames.Count == 0 || areaNames.Contains(r.AreaName))
-                        && (group is null || r.SalesGroup.Equals(group, StringComparison.OrdinalIgnoreCase)))
+                        && (group is null || r.SalesGroup.Equals(group, StringComparison.OrdinalIgnoreCase))
+                        && (mineCodes is null || mineCodes.Contains(r.SiteCode))) // branch encoder: their branch's stores only
                     .Select(r => r.CustKey).Distinct(StringComparer.OrdinalIgnoreCase).Count();
                 continue;
             }
@@ -383,7 +448,8 @@ public class TasafService(
     }
 
     private bool CanView(Tasaf t) =>
-        CanViewAll || t.ProponentUserId == CurrentUserId || t.Steps.Any(s => s.UserId == CurrentUserId);
+        OwnOnly ? t.ProponentUserId == CurrentUserId
+            : CanViewAll || t.ProponentUserId == CurrentUserId || t.Steps.Any(s => s.UserId == CurrentUserId);
     private bool CanEdit(Tasaf t) =>
         t.Status is TasafStatus.Draft or TasafStatus.Returned && t.ProponentUserId == CurrentUserId;
     /// <summary>Proponent, or an Admin on their behalf, while Draft / Returned.</summary>
@@ -1226,6 +1292,24 @@ public class TasafService(
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         var missing = custKeys.Where(k => !found.ContainsKey(k)).ToList();
         if (missing.Count > 0) return $"Customer {string.Join(", ", missing.Take(5))} not found.";
+
+        // Branch encoder (BA): their own branch(es) and stores only.
+        if (OwnOnly)
+        {
+            var mine = await MySitesAsync();
+            if (mine.Count == 0) return "Your user has no branch set. Ask the administrator to set your branch on the Users page.";
+            if (dto.Branches.Any(b => b.SiteId is int sid ? !mine.Contains(sid) : !string.IsNullOrWhiteSpace(b.Name)))
+                return "You can file a TASAF only for your own branch.";
+            var scope = await BranchScopeAsync([], mine.ToList());
+            var mineCodes = await MySiteCodesAsync() ?? [];
+            var listedHere = (await lookups.GetChainCustomersAsync())
+                .Where(c => mineCodes.Contains(c.SiteCode)).Select(c => c.CustKey.Trim())
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var outside = found.Values.Where(c => !listedHere.Contains(c.CustKey.Trim()) && (scope is null || !InScope(c, scope)))
+                .Select(c => c.CustKey.Trim()).ToList();
+            if (outside.Count > 0)
+                return $"Customer {string.Join(", ", outside.Take(5))} is not served by your branch.";
+        }
 
         var amounts = new[] { dto.PromotedValue, dto.PrePromoSales, dto.IncrementalSales,
             dto.PayInvDeductionAp, dto.PayInvDeductionSalesman, dto.PayCheckAp, dto.PayCheckSalesman,

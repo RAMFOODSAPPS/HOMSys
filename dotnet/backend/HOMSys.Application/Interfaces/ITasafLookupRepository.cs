@@ -17,6 +17,8 @@ public interface ITasafLookupRepository
     Task<Dictionary<int, string>> GetUserNamesAsync(IEnumerable<int> ids);
     /// <summary>Sales groups the user is a member of (TASAF Setup › Sales Groups › Users).</summary>
     Task<List<int>> GetSalesGroupIdsOfUserAsync(int userId);
+    /// <summary>The user's servicing branches (Users page, UserServicingBranches).</summary>
+    Task<List<int>> GetServicingSiteIdsAsync(int userId);
 
     /// <summary>Stores listed per chain (TasafChainCustomers), every chain.</summary>
     Task<List<TasafChainCustomer>> GetChainCustomersAsync();

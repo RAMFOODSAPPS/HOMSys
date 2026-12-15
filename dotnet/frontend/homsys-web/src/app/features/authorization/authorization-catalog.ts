@@ -56,6 +56,7 @@ export const AUTH_MODULES: AuthModule[] = [
     ],
     actions: [
       { key: 'tasaf-view-all', icon: 'pi-eye' },
+      { key: 'tasaf-own-only', icon: 'pi-lock' }, // also opens TASAF Dashboard (own TASAFs, no budget)
       { key: 'tasaf-budget-edit', icon: 'pi-pencil' },
       { key: 'tasaf-budget-approve', icon: 'pi-verified' },
     ],

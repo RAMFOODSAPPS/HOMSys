@@ -42,15 +42,19 @@ public class TasafWorksheetService(
     /// The creator always; once attached, also the TASAF's proponent / approvers and TASAF View All.
     /// An unattached worksheet is a private draft — only its creator sees it (user decision 2026-10-30).
     /// </summary>
+    /// <summary>Branch encoder (BA): only their own worksheets / TASAFs (<see cref="TasafAccess"/>).</summary>
+    private bool OwnOnly => TasafAccess.IsOwnOnly(Principal);
+
     private bool CanView(TasafWorksheet w) =>
         w.ProponentUserId == CurrentUserId
-        || (w.Tasaf is { } t && (CanViewAll || t.ProponentUserId == CurrentUserId || t.Steps.Any(s => s.UserId == CurrentUserId)));
+        || (!OwnOnly && w.Tasaf is { } t && (CanViewAll || t.ProponentUserId == CurrentUserId || t.Steps.Any(s => s.UserId == CurrentUserId)));
 
     private bool CanEdit(TasafWorksheet w) => w.ProponentUserId == CurrentUserId && !IsLocked(w.Tasaf);
 
     // ── Read ──────────────────────────────────────────────────
     public async Task<List<TasafWorksheetListItemDto>> GetListAsync() =>
-        (await repo.GetListAsync(CurrentUserId, allAttached: CanViewAll))
+        (await repo.GetListAsync(CurrentUserId, allAttached: CanViewAll && !OwnOnly))
+            .Where(w => !OwnOnly || w.ProponentUserId == CurrentUserId || w.Tasaf?.ProponentUserId == CurrentUserId)
             .Select(w => new TasafWorksheetListItemDto
             {
                 Id            = w.Id,

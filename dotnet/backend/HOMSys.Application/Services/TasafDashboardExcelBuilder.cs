@@ -39,8 +39,8 @@ public static class TasafDashboardExcelBuilder
         row += 2;
 
         var full = d.Scope == "full";
-        if (full || d.BySalesGroup.Count > 0) row = Section(ws, row, "BY SALES GROUP", d.BySalesGroup, chain: false, d.Year) + 2;
-        if (full || d.ByChain.Count > 0) Section(ws, row, "BY ACCOUNT CHAIN", d.ByChain, chain: true, d.Year);
+        if (full || d.BySalesGroup.Count > 0) row = Section(ws, row, "BY SALES GROUP", d.BySalesGroup, chain: false, d.Year, d.HideBudget) + 2;
+        if (full || d.ByChain.Count > 0) Section(ws, row, "BY ACCOUNT CHAIN", d.ByChain, chain: true, d.Year, d.HideBudget);
 
         ws.Column(1).Width = 26;
         if (ws.LastColumnUsed() is { } last)
@@ -53,7 +53,8 @@ public static class TasafDashboardExcelBuilder
     }
 
     /// <summary>Writes one table; returns its last row.</summary>
-    private static int Section(IXLWorksheet ws, int row, string title, List<TasafDashboardRowDto> rows, bool chain, int year)
+    private static int Section(IXLWorksheet ws, int row, string title, List<TasafDashboardRowDto> rows, bool chain, int year,
+        bool hideBudget = false)
     {
         ws.Cell(row, 1).Value = title;
         ws.Cell(row, 1).Style.Font.SetBold().Font.SetFontColor(Maroon);
@@ -105,6 +106,7 @@ public static class TasafDashboardExcelBuilder
             ws.Cell(row, 1).Style.Font.SetBold();
             Values(ws, row, first - 2, r.Budget, r.CreatedCount, r.CreatedAmount, r.ApprovedCount, r.ApprovedAmount,
                 r.CompletedCount, r.CompletedAmount, r.ClosedCount, r.ClosedAmount, r.Balance);
+            if (hideBudget) NoBudget(ws, row, first - 2);
         }
         ws.Range(top, 1, row - 1, lastCol).Style.Border.SetBottomBorder(XLBorderStyleValues.Hair)
             .Border.SetBottomBorderColor(XLColor.LightGray);
@@ -115,9 +117,21 @@ public static class TasafDashboardExcelBuilder
         Values(ws, row, first - 2, rows.Sum(x => x.Budget), rows.Sum(x => x.CreatedCount), rows.Sum(x => x.CreatedAmount),
             rows.Sum(x => x.ApprovedCount), rows.Sum(x => x.ApprovedAmount), rows.Sum(x => x.CompletedCount),
             rows.Sum(x => x.CompletedAmount), rows.Sum(x => x.ClosedCount), rows.Sum(x => x.ClosedAmount), rows.Sum(x => x.Balance));
+        if (hideBudget) NoBudget(ws, row, first - 2);
         ws.Range(row, 1, row, lastCol).Style.Font.SetBold().Fill.SetBackgroundColor(TotalBg)
             .Border.SetTopBorder(XLBorderStyleValues.Medium).Border.SetTopBorderColor(Maroon);
         return row;
+    }
+
+    /// <summary>Branch encoder (BA): the budget is confidential, so Budget and Balance show "—".</summary>
+    private static void NoBudget(IXLWorksheet ws, int row, int startCol)
+    {
+        foreach (var col in new[] { startCol + 1, startCol + 10 })
+        {
+            ws.Cell(row, col).Value = "—";
+            ws.Cell(row, col).Style.Font.SetFontColor(XLColor.Gray).Font.SetBold(false)
+                .Alignment.SetHorizontal(XLAlignmentHorizontalValues.Right);
+        }
     }
 
     /// <summary>Budget, then 4 × (No., Amount), then Balance, from column startCol + 1. Negative amounts red, like the page.</summary>

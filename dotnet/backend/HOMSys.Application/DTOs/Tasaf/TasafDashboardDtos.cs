@@ -14,6 +14,8 @@ public class TasafDashboardDto
     public string Scope { get; set; } = "full";
     /// <summary>What a limited view shows, e.g. "Your accounts: SVI - Main".</summary>
     public string ScopeNote { get; set; } = string.Empty;
+    /// <summary>Branch encoder (BA): only their own TASAFs; Budget and Balance are not shown.</summary>
+    public bool HideBudget { get; set; }
     /// <summary>The year's budget change waiting for approval (shown to full-view / entry / approval users only).</summary>
     public TasafBudgetChangeDto? PendingChange { get; set; }
     public List<TasafDashboardRowDto> BySalesGroup { get; set; } = [];

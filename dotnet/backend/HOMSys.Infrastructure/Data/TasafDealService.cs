@@ -186,6 +186,10 @@ public class TasafDealService(AppDbContext db, ITasafPostEvalStarter postEvals, 
 
     // ── form ─────────────────────────────────────────────────────────
 
+    /// <summary>The TASAF's proponent (null = no such TASAF), for the branch encoder check.</summary>
+    public async Task<int?> ProponentIdAsync(int tasafId) =>
+        await db.Tasafs.Where(t => t.Id == tasafId).Select(t => (int?)t.ProponentUserId).FirstOrDefaultAsync();
+
     public async Task<TasafDealUsageViewDto> GetUsageAsync(int tasafId)
     {
         var deals = await db.TasafDeals.AsNoTracking().Include(d => d.Products).Include(d => d.Usage)

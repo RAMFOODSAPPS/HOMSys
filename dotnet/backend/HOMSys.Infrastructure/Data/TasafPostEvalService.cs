@@ -62,6 +62,7 @@ public class TasafPostEvalService(AppDbContext db, NotificationService notificat
     private int CurrentUserId => int.TryParse(User?.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : 0;
     private bool IsAdmin => User?.IsInRole("Admin") ?? false;
     private bool CanViewAll => IsAdmin || (User?.HasClaim("permission", "tasaf-view-all") ?? false);
+    private bool OwnOnly => HOMSys.Application.Services.TasafAccess.IsOwnOnly(User);
 
     /// <summary>Promo Post Evaluation for PROMO- program types, else the Post Activity form.</summary>
     public static string KindOf(string? programTypeName) =>
@@ -86,6 +87,7 @@ public class TasafPostEvalService(AppDbContext db, NotificationService notificat
         .AsSplitQuery();
 
     private bool CanView(Tasaf t) =>
+        OwnOnly ? t.ProponentUserId == CurrentUserId :
         CanViewAll || t.ProponentUserId == CurrentUserId || t.Steps.Any(s => s.UserId == CurrentUserId)
         || (t.PostEval?.Steps.Any(s => s.UserId == CurrentUserId) ?? false);
 
@@ -108,7 +110,9 @@ public class TasafPostEvalService(AppDbContext db, NotificationService notificat
         var me = CurrentUserId;
         var q = db.Tasafs.AsNoTracking()
             .Where(t => t.Status == TasafStatus.Completed || t.Status == TasafStatus.Closed);
-        if (!CanViewAll)
+        if (OwnOnly)
+            q = q.Where(t => t.ProponentUserId == me); // branch encoder (BA): only the TASAFs they encoded
+        else if (!CanViewAll)
             q = q.Where(t => t.ProponentUserId == me || t.Steps.Any(s => s.UserId == me)
                              || (t.PostEval != null && t.PostEval.Steps.Any(s => s.UserId == me)));
         var list = await q.Include(t => t.SalesGroup).Include(t => t.ProgramType)

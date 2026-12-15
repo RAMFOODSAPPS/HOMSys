@@ -75,7 +75,7 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy("tpar", p => p.RequireClaim("permission", "tpar"))
     .AddPolicy("tasaf-dashboard", p => p.RequireClaim("permission", "tasaf-dashboard"))
     // Budget dashboard: full view (31), own accounts / totals (34), budget entry (35), budget approval (36).
-    .AddPolicy("tasaf-budget", p => p.RequireClaim("permission", "tasaf-dashboard", "tasaf-budget-view", "tasaf-budget-edit", "tasaf-budget-approve"));
+    .AddPolicy("tasaf-budget", p => p.RequireClaim("permission", "tasaf-dashboard", "tasaf-budget-view", "tasaf-budget-edit", "tasaf-budget-approve", "tasaf-own-only"));
 
 // CORS — allow specific origins and credentials (required for HttpOnly cookie)
 builder.Services.AddCors(options =>

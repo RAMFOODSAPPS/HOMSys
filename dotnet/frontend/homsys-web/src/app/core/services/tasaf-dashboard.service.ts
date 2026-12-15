@@ -37,6 +37,8 @@ export interface TasafDashboard {
   /** full (Admin / COO / TMM), limited (NSM totals, GKAM groups, KAM accounts), none. */
   scope: 'full' | 'limited' | 'none';
   scopeNote: string;
+  /** Branch encoder (BA): only their own TASAFs, Budget / Balance not shown. */
+  hideBudget?: boolean;
   pendingChange: TasafBudgetChange | null;
   bySalesGroup: TasafDashboardRow[];
   byChain: TasafDashboardRow[];

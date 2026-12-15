@@ -116,6 +116,10 @@ public class TasafRepository(AppDbContext db) : ITasafRepository
             && db.UserRoles.Any(ur => ur.UserId == u.Id
                 && db.RolePermissions.Any(rp => rp.RoleId == ur.RoleId && rp.Permission.Key == "tpar"))
             && !db.UserRoles.Any(ur => ur.UserId == u.Id && ur.Role.Name == "Admin"));
+        // Branch encoders (BA, tasaf-own-only) hear only about the TASAFs they encoded themselves (user 2026-12-15).
+        var proponentId = await db.Tasafs.Where(t => t.Id == tasafId).Select(t => t.ProponentUserId).FirstOrDefaultAsync();
+        q = q.Where(u => u.Id == proponentId || !db.UserRoles.Any(ur => ur.UserId == u.Id
+            && db.RolePermissions.Any(rp => rp.RoleId == ur.RoleId && rp.Permission.Key == "tasaf-own-only")));
         if (!everyBranch)
             q = q.Where(u => db.UserServicingBranches.Any(b => b.UserId == u.Id && siteIds.Contains(b.SiteId))
                 || (!db.UserServicingBranches.Any(b => b.UserId == u.Id) && u.SiteId != null && siteIds.Contains(u.SiteId.Value)));

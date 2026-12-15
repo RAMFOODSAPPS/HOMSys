@@ -353,7 +353,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             new Permission { Id = 33, Key = "collections-ra-adjust", Name = "RA Adjustment Approval (CNC)", Description = "CNC Manager: first approval of a Remittance Advice's \"Escalate for adjustment\" request (the Finance Manager signs second)" },
             new Permission { Id = 34, Key = "tasaf-budget-view", Name = "TASAF Budget (own accounts)", Description = "Budget dashboard limited to one's own: NSM = every sales group's total only; GKAM = their sales group(s); KAM = the accounts assigned to them" },
             new Permission { Id = 35, Key = "tasaf-budget-edit", Name = "TASAF Budget Entry", Description = "Enter / change TASAF budgets and assign KAMs' accounts; every change waits for approval (TMM)" },
-            new Permission { Id = 36, Key = "tasaf-budget-approve", Name = "TASAF Budget Approval", Description = "Approve or reject TASAF budget changes before they take effect (COO)" }
+            new Permission { Id = 36, Key = "tasaf-budget-approve", Name = "TASAF Budget Approval", Description = "Approve or reject TASAF budget changes before they take effect (COO)" },
+            // A restriction, not a right: not given to Admin. Branch Administrators (user 2026-12-15).
+            new Permission { Id = 37, Key = "tasaf-own-only", Name = "TASAF: Own TASAFs Only", Description = "Branch encoder (BA): files TASAFs for their own branch only and, in every TASAF module (TASAF List, TPAR, Worksheets, Post Evaluation), sees only the TASAFs they encoded" }
         );
 
         // Admin gets all permissions by default

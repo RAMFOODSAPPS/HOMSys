@@ -107,7 +107,8 @@ type Totals = Omit<TasafDashboardRow, 'salesGroupId' | 'salesGroup' | 'chainId' 
                     <td class="grp">{{ r.area ? r.salesGroup + ' – ' + r.area : r.salesGroup }}</td>
                   }
                   <td class="num">
-                    @if (editing() && r.salesGroupId > 0 && (r.chainId || r.areaId || (!r.chain && !r.area))) {
+                    @if (data()?.hideBudget) { <span class="muted">—</span> }
+                    @else if (editing() && r.salesGroupId > 0 && (r.chainId || r.areaId || (!r.chain && !r.area))) {
                       <p-inputNumber [ngModel]="budgetOf(r)" (ngModelChange)="setBudget(r, $event)" [min]="0" [minFractionDigits]="2"
                         [maxFractionDigits]="2" placeholder="—" inputStyleClass="bud-in" />
                     } @else {
@@ -120,7 +121,7 @@ type Totals = Omit<TasafDashboardRow, 'salesGroupId' | 'salesGroup' | 'chainId' 
                   <td class="num">{{ r.approvedCount }}</td><td class="num">{{ r.approvedAmount | number:'1.2-2' }}</td>
                   <td class="num">{{ r.completedCount }}</td><td class="num">{{ r.completedAmount | number:'1.2-2' }}</td>
                   <td class="num muted">{{ r.closedCount }}</td><td class="num muted">{{ r.closedAmount | number:'1.2-2' }}</td>
-                  <td class="num" [class.neg]="r.balance < 0">{{ r.balance | number:'1.2-2' }}</td>
+                  <td class="num" [class.neg]="r.balance < 0">@if (data()?.hideBudget) { <span class="muted">—</span> } @else { {{ r.balance | number:'1.2-2' }} }</td>
                 </tr>
               } @empty {
                 <tr><td [attr.colspan]="v.key === 'chain' ? 12 : 11" class="muted">Nothing for {{ year() }} yet.</td></tr>
@@ -130,12 +131,12 @@ type Totals = Omit<TasafDashboardRow, 'salesGroupId' | 'salesGroup' | 'chainId' 
               <tfoot>
                 <tr>
                   <td [attr.colspan]="v.key === 'chain' ? 2 : 1"><strong>TOTAL</strong></td>
-                  <td class="num">{{ t.budget | number:'1.2-2' }}</td>
+                  <td class="num">@if (data()?.hideBudget) { — } @else { {{ t.budget | number:'1.2-2' }} }</td>
                   <td class="num">{{ t.createdCount }}</td><td class="num">{{ t.createdAmount | number:'1.2-2' }}</td>
                   <td class="num">{{ t.approvedCount }}</td><td class="num">{{ t.approvedAmount | number:'1.2-2' }}</td>
                   <td class="num">{{ t.completedCount }}</td><td class="num">{{ t.completedAmount | number:'1.2-2' }}</td>
                   <td class="num">{{ t.closedCount }}</td><td class="num">{{ t.closedAmount | number:'1.2-2' }}</td>
-                  <td class="num" [class.neg]="t.balance < 0">{{ t.balance | number:'1.2-2' }}</td>
+                  <td class="num" [class.neg]="t.balance < 0">@if (data()?.hideBudget) { — } @else { {{ t.balance | number:'1.2-2' }} }</td>
                 </tr>
               </tfoot>
             }

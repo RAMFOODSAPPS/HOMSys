@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using HOMSys.Application.Services;
 using HOMSys.Application.DTOs.Tasaf;
 using HOMSys.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
@@ -13,8 +15,14 @@ public class TasafDealsController(TasafDealService service) : ControllerBase
 {
     /// <summary>Deals, promoted / used / remaining CS per SKU and the invoices that used them.</summary>
     [HttpGet("by-tasaf/{tasafId:int}")]
-    public async Task<IActionResult> Usage(int tasafId) =>
-        Ok(new { success = true, data = await service.GetUsageAsync(tasafId) });
+    public async Task<IActionResult> Usage(int tasafId)
+    {
+        // Branch encoder (BA): only the TASAFs they encoded.
+        if (TasafAccess.IsOwnOnly(User)
+            && (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var me) || await service.ProponentIdAsync(tasafId) != me))
+            return StatusCode(403, new { success = false, message = TasafAccess.OwnOnlyMessage });
+        return Ok(new { success = true, data = await service.GetUsageAsync(tasafId) });
+    }
 
     /// <summary>Admin: bring the TASAF's deals in line with it now (e.g. a TASAF approved before deals existed).</summary>
     [HttpPost("by-tasaf/{tasafId:int}/sync")]
