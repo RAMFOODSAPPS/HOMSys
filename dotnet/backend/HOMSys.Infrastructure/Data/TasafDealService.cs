@@ -69,8 +69,10 @@ public class TasafDealService(AppDbContext db, ITasafPostEvalStarter postEvals, 
             foreach (var g in prods.Where(p => p.DiscPct > 0).GroupBy(p => p.DiscPct!.Value).OrderBy(g => g.Key))
                 groups.Add(new Group(TasafDealKind.Discount, DlTypeDiscount, g.Key, true, g.ToList()));
         }
-        // Check / Off-Invoice — and a Free Goods TASAF without SKUs — get a dealcode BMS knows but never applies.
-        if (groups.Count == 0 && (t.PayCheckAp + t.PayCheckSalesman + t.PayOffInvoiceAp + t.PayOffInvoiceSalesman
+        // Check / Off-Invoice — and Free Goods SKUs without Trade Deal terms — get a dealcode BMS knows but never applies.
+        // No participating products = no dealcode at all, whatever the payment (user 2026-12-15: TASAFs without a
+        // product scope, e.g. Bundling/Tie-Up account support, are exempted).
+        if (groups.Count == 0 && prods.Count > 0 && (t.PayCheckAp + t.PayCheckSalesman + t.PayOffInvoiceAp + t.PayOffInvoiceSalesman
                                   + t.PayFreeGoodsAp + t.PayFreeGoodsSalesman > 0))
             groups.Add(new Group(TasafDealKind.NotReflected, DlTypeNotReflected, null, false, prods));
         return groups;

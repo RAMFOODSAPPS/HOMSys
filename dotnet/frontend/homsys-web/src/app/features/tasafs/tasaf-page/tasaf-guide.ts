@@ -36,7 +36,7 @@ export const TASAF_GUIDE_STEPS: GuideStep[] = [
   { target: 'tasaf-computation', optional: true, title: 'Computation',
     text: 'Promoted Value, Pre-Promo and Incremental Sales, and the CTS (cost to sales). When CTS is over the program type\'s limit, type a CTS Justification to be able to submit.' },
   { target: 'tasaf-payment', optional: true, title: 'Mode of Payment',
-    text: 'Pick ONE payment type; it carries the whole Total Cost.\n• Invoice Deduction → enter the Disc % per SKU; BMS gives the discount on the invoice.\n• Free Goods → a free-goods deal in BMS for the listed SKUs.\n• Check or Off-Invoice → a deal code only (paid outside the invoice).' },
+    text: 'Pick ONE payment type; it carries the whole Total Cost.\n• Invoice Deduction → enter the Disc % per SKU; BMS gives the discount on the invoice.\n• Free Goods → a free-goods deal in BMS for the listed SKUs.\n• Check or Off-Invoice → a deal code only (paid outside the invoice).\nA deal code is made only when the TASAF lists Participating Products.' },
   { target: 'tasaf-worksheets', optional: true, title: 'Attached Worksheets',
     text: 'For Listing Fees or Near Ex Moveout, attach the worksheet (TASAF › Worksheets) before the first submit.' },
   { target: 'toolbar-save', optional: true, title: 'Save',
