@@ -155,6 +155,8 @@ export interface TasafDto extends SaveTasafDto {
   canRevert: boolean;
   /** Proponent or Admin: withdraw (any status but Approved / Cancelled). */
   canCancel: boolean;
+  /** Rejected, own, not yet re-filed: "Re-file as new TASAF". */
+  canRefile?: boolean;
   /** Its TPAR Nos., comma-separated (null when none) — entered on the TPAR page. */
   tparNo: string | null;
   /** BMS deals made at approval (read-only). */

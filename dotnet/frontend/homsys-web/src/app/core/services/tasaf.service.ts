@@ -45,6 +45,8 @@ export class TasafService {
   revert(id: number, comment: string) { return this.http.post<ApiResponse<TasafDto>>(`${this.base}/${id}/revert`, { comment }); }
   /** Proponent or Admin: withdraw — kept as Cancelled. */
   cancel(id: number, comment: string) { return this.http.post<ApiResponse<TasafDto>>(`${this.base}/${id}/cancel`, { comment }); }
+  /** Rejected TASAF → a new Draft with the same details; returns the new TASAF. */
+  refile(id: number) { return this.http.post<ApiResponse<TasafDto>>(`${this.base}/${id}/refile`, {}); }
   /** Proponent or Admin: an Approved TASAF with TPARs → Completed (reason required). */
   complete(id: number, comment: string) { return this.http.post<ApiResponse<TasafDto>>(`${this.base}/${id}/complete`, { comment }); }
   /** Admin: Completed → Approved (reason required). */

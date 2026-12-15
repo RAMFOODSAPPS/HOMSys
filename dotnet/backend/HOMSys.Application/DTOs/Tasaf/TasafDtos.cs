@@ -166,6 +166,8 @@ public class TasafDto : SaveTasafDto
     public bool CanRevert { get; set; }
     /// <summary>Proponent or Admin: withdraw it (any status but Approved / Cancelled).</summary>
     public bool CanCancel { get; set; }
+    /// <summary>Rejected, own, not yet re-filed: "Re-file as new TASAF" (copied into a new Draft).</summary>
+    public bool CanRefile { get; set; }
     /// <summary>Its TPAR Nos., comma-separated (null when none) — entered on the TPAR page, never part of the form save.</summary>
     public string? TparNo { get; set; }
     /// <summary>BMS deals made at approval (TasafDeal): dealcode, kind, publish status. Read-only.</summary>

@@ -125,6 +125,15 @@ function blankProduct(): TasafProduct {
         <p-message severity="info" styleClass="w-full mb-3"
           [text]="'Read only — ' + readonlyReason()" />
       }
+      @if (current()?.canRefile) {
+        <!-- Rejected: re-file as a NEW TASAF with the same details (saved at once as a Draft) -->
+        <div data-guide="tasaf-refile" style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;
+             padding:10px 14px;margin-bottom:12px;border:1px solid #f1c0c0;background:#fdf2f2;border-radius:6px">
+          <span><i class="pi pi-ban" style="color:#b42318"></i>
+            This TASAF was rejected. Re-file it as a new TASAF: all its details are copied into a new Draft for you to change and submit.</span>
+          <p-button label="Re-file as new TASAF" icon="pi pi-copy" size="small" [loading]="refiling()" (onClick)="refile()" />
+        </div>
+      }
 
       @if (designing()) {
         <app-form-designer [formKey]="formKey" title="TASAF" [fields]="fields" [layout]="layout()"
@@ -822,6 +831,12 @@ function blankProduct(): TasafProduct {
 
     <p-dialog [(visible)]="decisionVisible" [modal]="true" [style]="{ width: '460px' }" [header]="decisionTitle()">
       @if (decisionHint()) { <p class="muted dlg-hint">{{ decisionHint() }}</p> }
+      @if (decision() === 'reject') {
+        <!-- User 2026-12-15: a rejected TASAF is final for the proponent; revisions go through Return. -->
+        <p-message severity="warn" styleClass="w-full mb-3" data-guide="tasaf-reject-warning">
+          <span><i class="pi pi-exclamation-triangle"></i> Rejecting locks this TASAF permanently: the proponent can no longer edit or resubmit it (only re-file it as a new TASAF). If it needs revision, <strong>click Return</strong> instead.</span>
+        </p-message>
+      }
       <div class="field full">
         <label>{{ decision() === 'approve' ? 'Comment' : 'Reason' }}
           <span class="req">*</span></label>
@@ -944,6 +959,7 @@ export class TasafPageComponent implements OnInit, OnDestroy {
   protected saving       = signal(false);
   protected deleting     = signal(false);
   protected refreshing   = signal(false);
+  protected refiling     = signal(false);
   protected apiError     = signal<string | null>(null);
   protected customerHits = signal<TasafCustomerSuggestion[]>([]);
   /** Participating SKU dropdown (see loadProductOptions). */
@@ -2051,6 +2067,28 @@ export class TasafPageComponent implements OnInit, OnDestroy {
   }
 
   sev(status: string) { return TASAF_STATUS_SEVERITY[status] ?? 'info'; }
+
+  /** Rejected TASAF → a new Draft with the same details (saved by the server), opened here. */
+  refile() {
+    const t = this.current();
+    if (!t || this.refiling()) return;
+    this.refiling.set(true);
+    this.api.refile(t.id).subscribe({
+      next: res => {
+        this.refiling.set(false);
+        if (!res.data) return;
+        this.loadTasaf(res.data);
+        const cleared = !res.data.startDate && !!t.startDate;
+        this.messageSvc.add({ severity: 'success', summary: 'Re-filed', life: 8000,
+          detail: `Saved as Draft ${res.data.refNo ?? ''} with the details of ${t.refNo ?? 'the rejected TASAF'}. `
+                + (cleared ? 'Pick the program dates again (the old ones were in the past), then submit.' : 'Change what is needed, then submit.') });
+      },
+      error: err => {
+        this.refiling.set(false);
+        this.messageSvc.add({ severity: 'error', summary: 'Re-file', life: 8000, detail: err?.error?.message ?? 'The TASAF could not be re-filed.' });
+      }
+    });
+  }
 
   readonlyReason() {
     const t = this.current();

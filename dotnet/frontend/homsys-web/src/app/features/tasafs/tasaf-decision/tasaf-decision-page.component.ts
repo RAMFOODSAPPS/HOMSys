@@ -48,6 +48,9 @@ interface EmailDecision {
               <p-button label="Return" icon="pi pi-reply" [outlined]="decision() !== 'return'" severity="warn" (onClick)="decision.set('return')" />
               <p-button label="Reject" icon="pi pi-times" [outlined]="decision() !== 'reject'" severity="danger" (onClick)="decision.set('reject')" />
             </div>
+            @if (decision() === 'reject') {
+              <div class="td-msg warn"><i class="pi pi-exclamation-triangle"></i> Rejecting locks this TASAF permanently: the proponent can no longer edit or resubmit it (only re-file it as a new TASAF). If it needs revision, <strong>choose Return</strong> instead.</div>
+            }
             <label for="td-comment">Comment <span class="req">*</span></label>
             <textarea id="td-comment" pTextarea [(ngModel)]="comment" rows="4" [autoResize]="true" maxlength="1000"
               [placeholder]="placeholder()"></textarea>
@@ -69,7 +72,8 @@ interface EmailDecision {
     .td-hi, .td-note { margin: 14px 0 8px; }
     .td-doc { background: #fff; padding: 14px 18px; border: 1px solid #e5e5e5; }
     .td-msg { padding: 10px 14px; margin: 10px 0; border-radius: 4px; background: #eef2ff; color: #1e3a8a;
-      &.ok { background: #ecfdf5; color: #065f46; } &.bad { background: #fef2f2; color: #991b1b; } }
+      &.ok { background: #ecfdf5; color: #065f46; } &.bad { background: #fef2f2; color: #991b1b; }
+      &.warn { background: #fffbeb; color: #92400e; border: 1px solid #fcd34d; } }
     .td-panel { background: #fff; border: 1px solid #e5e5e5; border-top: 3px solid #800000; padding: 14px 18px; margin: 12px 0 30px;
       display: flex; flex-direction: column; gap: 10px;
       textarea { width: 100%; } }

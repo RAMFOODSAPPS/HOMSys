@@ -158,6 +158,11 @@ public class TasafsController(TasafService service, SalesOrderService salesOrder
     public async Task<IActionResult> Cancel(int id, [FromBody] TasafCommentDto dto) =>
         Envelope(await service.CancelAsync(id, dto));
 
+    /// <summary>Rejected TASAF → a new Draft with the same details (the proponent, once); returns the new TASAF.</summary>
+    [HttpPost("{id:int}/refile")]
+    public async Task<IActionResult> Refile(int id) =>
+        Envelope(await service.RefileAsync(id));
+
     private IActionResult Envelope((TasafDto? dto, string? error) r) =>
         r.error == TasafService.NotFound ? NotFound(new { success = false, message = r.error })
         : r.error is not null ? BadRequest(new { success = false, message = r.error })

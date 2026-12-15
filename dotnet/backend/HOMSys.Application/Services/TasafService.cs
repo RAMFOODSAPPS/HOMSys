@@ -465,6 +465,11 @@ public class TasafService(
         LiveTpars(t) == 0 && (
         (IsAdmin && t.Status is (TasafStatus.Approved or TasafStatus.Rejected or TasafStatus.ForApproval))
         || (t.ProponentUserId == CurrentUserId && t.Status is (TasafStatus.Approved or TasafStatus.ForApproval)));
+    /// <summary>History action written on both TASAFs when a Rejected one is re-filed (TasafAction.Action, max 20 chars).</summary>
+    public const string RefiledAction = "Re-filed";
+    /// <summary>The proponent of a Rejected TASAF, once (user 2026-12-15).</summary>
+    private bool CanRefile(Tasaf t) =>
+        t.Status == TasafStatus.Rejected && t.ProponentUserId == CurrentUserId && t.Actions.All(a => a.Action != RefiledAction);
     private bool CanCancel(Tasaf t) =>
         (IsAdmin || t.ProponentUserId == CurrentUserId)
         && t.Status is not (TasafStatus.Approved or TasafStatus.Cancelled or TasafStatus.Completed or TasafStatus.Closed);
@@ -919,6 +924,45 @@ public class TasafService(
     /// Proponent (or Admin) withdraws the TASAF. Kept for the record — never deleted.
     /// Approved ones must be reverted by an Admin first.
     /// </summary>
+    /// <summary>
+    /// Re-file a Rejected TASAF (user 2026-12-15): its details are copied into a NEW TASAF, saved at once as a Draft of the
+    /// proponent (new Document No.); the rejected one stays Rejected, as the record. Program dates already in the past are
+    /// cleared (they can't be saved again). Attached worksheets stay with the rejected TASAF. Once per TASAF.
+    /// </summary>
+    public async Task<(TasafDto? dto, string? error)> RefileAsync(int id)
+    {
+        var old = await repo.GetByIdAsync(id);
+        if (old is null) return (null, NotFound);
+        if (!CanView(old)) return (null, Forbidden);
+        if (old.Status != TasafStatus.Rejected) return (null, "Only a Rejected TASAF can be re-filed.");
+        if (old.ProponentUserId != CurrentUserId) return (null, "Only the proponent can re-file this TASAF.");
+        if (old.Actions.FirstOrDefault(a => a.Action == RefiledAction) is { } done)
+            return (null, $"This TASAF was already re-filed ({done.Comment}).");
+
+        SaveTasafDto copy = Map(old);
+        var today = DateOnly.FromDateTime(TodayPh());
+        var datesCleared = copy.StartDate < today || copy.EndDate < today;
+        if (datesCleared) { copy.StartDate = null; copy.EndDate = null; }
+
+        var (created, error) = await CreateAsync(copy);
+        if (error is not null) return (null, $"The TASAF could not be re-filed: {error}");
+
+        var me = await MyNameAsync();
+        var t = (await repo.GetByIdAsync(created!.Id))!;
+        t.Actions.Add(NewAction(RefiledAction, TasafStatus.Rejected, TasafStatus.Draft, "KAM",
+            $"Re-filed from {old.RefNo ?? "a rejected TASAF"}{(datesCleared ? "; program dates cleared (they were in the past)" : "")}", me));
+        await repo.UpdateAsync(t);
+
+        // Saving the new TASAF may reset the change tracker (Document No. retry), so read the rejected one again.
+        old = (await repo.GetByIdAsync(id))!;
+        old.Actions.Add(NewAction(RefiledAction, old.Status, old.Status, "KAM", $"Re-filed as {t.RefNo ?? "a new draft"}", me));
+        old.UpdatedAt = DateTime.UtcNow;
+        old.UpdatedBy = CurrentUser;
+        await repo.UpdateAsync(old);
+
+        return (Map((await repo.GetByIdAsync(t.Id))!), null);
+    }
+
     public async Task<(TasafDto? dto, string? error)> CancelAsync(int id, TasafCommentDto dto)
     {
         var t = await repo.GetByIdAsync(id);
@@ -1549,6 +1593,7 @@ public class TasafService(
             CanDelete         = CanDelete(t),
             CanRevert         = CanRevert(t),
             CanCancel         = CanCancel(t),
+            CanRefile         = CanRefile(t),
             CanComplete       = CanComplete(t),
             CanReopen         = CanReopen(t),
             MyAction          = MyAction(t),
