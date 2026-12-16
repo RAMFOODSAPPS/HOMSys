@@ -4,7 +4,12 @@ using HOMSys.Domain.Entities;
 
 namespace HOMSys.Application.Services;
 
-public record GroupedPricelistResult(PricelistExportResult Result, Customer? Baseline);
+public record GroupedPricelistResult(
+    PricelistExportResult Result, Customer? Baseline, IReadOnlyList<PricelistGroupMembers> Groups);
+
+/// <summary>One price group: its column (representative + label) and every customer in it,
+/// representative first, then by name. Feeds the "CUSTOMER GROUP BREAKDOWN" sheet.</summary>
+public record PricelistGroupMembers(PricelistCustomerColumn Column, IReadOnlyList<CustomerGroupingInfo> Members);
 
 /// <summary>
 /// Groups a branch's active customers by IDENTICAL computed price across every
@@ -47,7 +52,7 @@ public class GroupedPricelistService(
         {
             baseline = await customerRepo.GetByCustKeyAsync(baselineCustKey.Trim());
             if (baseline is not null && !custInfoList.Any(c => c.CustKey == baseline.CustKey))
-                custInfoList.Add(new CustomerGroupingInfo(baseline.CustKey, baseline.CusName, baseline.FirstOrder));
+                custInfoList.Add(new CustomerGroupingInfo(baseline.CustKey, baseline.CusName, baseline.FirstOrder, baseline.NSlGrp));
         }
 
         var custKeys = custInfoList.Select(c => c.CustKey).Distinct().ToList();
@@ -72,6 +77,7 @@ public class GroupedPricelistService(
         var priceGroups = custKeys.GroupBy(k => vectorByCustKey[k]).OrderByDescending(g => g.Count()).ToList();
 
         var representativeColumns = new List<PricelistCustomerColumn>();
+        var groupMembers = new List<PricelistGroupMembers>();
         foreach (var g in priceGroups)
         {
             var members = g.Select(k => custInfo[k]).ToList();
@@ -79,16 +85,26 @@ public class GroupedPricelistService(
             // (max among those that have one); FirstOrder is often blank, so fall
             // back to the highest CustKey (keys are assigned sequentially) when
             // nobody in the group has one.
+            // The comparison (baseline) customer always names its own group, so it
+            // isn't hidden as "& N more" under another customer with the same prices.
             var rep = members
-                .OrderByDescending(m => m.FirstOrder.HasValue)
+                .OrderByDescending(m => baseline is not null && m.CustKey == baseline.CustKey)
+                .ThenByDescending(m => m.FirstOrder.HasValue)
                 .ThenByDescending(m => m.FirstOrder)
                 .ThenByDescending(m => m.CustKey)
                 .First();
             var label = members.Count > 1 ? $"{rep.CusName} & {members.Count - 1} more" : rep.CusName;
-            representativeColumns.Add(new PricelistCustomerColumn(rep.CustKey, label));
+            var column = new PricelistCustomerColumn(rep.CustKey, label);
+            representativeColumns.Add(column);
+            var ordered = members
+                .OrderByDescending(m => m.CustKey == rep.CustKey)
+                .ThenBy(m => m.CusName, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(m => m.CustKey, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            groupMembers.Add(new PricelistGroupMembers(column, ordered));
         }
 
         var groupedResult = result with { Customers = representativeColumns };
-        return new GroupedPricelistResult(groupedResult, baseline);
+        return new GroupedPricelistResult(groupedResult, baseline, groupMembers);
     }
 }

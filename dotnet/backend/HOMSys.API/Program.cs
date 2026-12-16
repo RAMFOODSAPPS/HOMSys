@@ -176,12 +176,13 @@ if (args.Length > 0 && args[0].Equals("export-grouped-pricelist", StringComparis
     var excelBuilder = sp.GetRequiredService<HOMSys.Application.Services.PricelistExcelBuilder>();
     var diffExcelBuilder = sp.GetRequiredService<HOMSys.Application.Services.GroupedPricelistExcelBuilder>();
 
-    var (result, baseline) = await groupedService.BuildAsync(siteName, effDate, srpMarkup, baselineCustKey);
+    var (result, baseline, groups) = await groupedService.BuildAsync(siteName, effDate, srpMarkup, baselineCustKey);
     Console.WriteLine($"{result.Customers.Count:N0} distinct price groups for {siteName}");
 
     var bytes = excelBuilder.Build(result);
     if (baseline is not null)
         bytes = diffExcelBuilder.AddDiffSheets(bytes, result, baseline);
+    bytes = diffExcelBuilder.AddGroupBreakdownSheet(bytes, groups);
 
     Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
     await File.WriteAllBytesAsync(outputPath, bytes);

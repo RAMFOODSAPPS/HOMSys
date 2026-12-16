@@ -4,7 +4,7 @@ using HOMSys.Domain.Entities;
 namespace HOMSys.Application.Interfaces;
 
 /// <summary>Just enough per-customer info to group and pick a representative — see GroupedPricelistService.</summary>
-public record CustomerGroupingInfo(string CustKey, string CusName, DateOnly? FirstOrder);
+public record CustomerGroupingInfo(string CustKey, string CusName, DateOnly? FirstOrder, string NSlGrp = "");
 
 /// <summary>A store picked by name keywords (TASAF Cust Key dropdown for a chain).</summary>
 /// <remarks>SiteCode: the servicing branch (Site code) of a store listed under a chain (TasafChainCustomers); null otherwise.</remarks>

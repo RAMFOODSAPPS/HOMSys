@@ -289,7 +289,7 @@ public class PricelistController(
 
         try
         {
-            var (result, _) = await groupedService.BuildAsync(
+            var (result, _, _) = await groupedService.BuildAsync(
                 request.Branch, request.EffectivityDate, request.SrpMarkupPercent, request.BaselineCustKey);
             return Ok(new { success = true, data = result });
         }
@@ -309,13 +309,14 @@ public class PricelistController(
 
         try
         {
-            var (result, baseline) = await groupedService.BuildAsync(
+            var (result, baseline, groups) = await groupedService.BuildAsync(
                 request.Branch, request.EffectivityDate, request.SrpMarkupPercent, request.BaselineCustKey);
             result = ApplySkuFilter(result, request.SkuFilter);
 
             var bytes = excelBuilder.Build(result);
             if (baseline is not null)
                 bytes = groupedExcelBuilder.AddDiffSheets(bytes, result, baseline);
+            bytes = groupedExcelBuilder.AddGroupBreakdownSheet(bytes, groups);
 
             var fileName = $"GroupedPricelist_{request.Branch}_{request.EffectivityDate:yyyyMMdd}.xlsx";
             return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);

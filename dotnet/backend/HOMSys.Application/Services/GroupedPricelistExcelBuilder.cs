@@ -108,4 +108,54 @@ public class GroupedPricelistExcelBuilder
         wb.SaveAs(outStream);
         return outStream.ToArray();
     }
+
+    /// <summary>
+    /// Appends "CUSTOMER GROUP BREAKDOWN" as the last sheet: column A = the group, labelled as
+    /// in the PRICELIST header ("(custkey) name & N more"), on the group's first row; column B
+    /// = every customer in the group as "(custkey) name", representative first; column C =
+    /// the customer's cust4win NSLGRP (LKA / MT / GT, blank when unset). Pricing revision 2026-12-16.
+    /// </summary>
+    public byte[] AddGroupBreakdownSheet(byte[] workbookBytes, IReadOnlyList<PricelistGroupMembers> groups)
+    {
+        using var wb = new XLWorkbook(new MemoryStream(workbookBytes));
+        var ws = wb.Worksheets.Add("CUSTOMER GROUP BREAKDOWN");
+
+        ws.Cell(1, 1).Value = "GROUP";
+        ws.Cell(1, 2).Value = "CUSTOMERS";
+        ws.Cell(1, 3).Value = "NSLGRP";
+        var header = ws.Range(1, 1, 1, 3);
+        header.Style.Font.Bold = true;
+        header.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        header.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+
+        var r = 2;
+        foreach (var g in groups)
+        {
+            var first = r;
+            ws.Cell(r, 1).Value = $"({g.Column.CustKey}) {g.Column.CusName}";
+            foreach (var m in g.Members)
+            {
+                ws.Cell(r, 2).Value = $"({m.CustKey}) {m.CusName}";
+                ws.Cell(r, 2).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+                ws.Cell(r, 3).Value = (m.NSlGrp ?? "").Trim();
+                ws.Cell(r, 3).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+                ws.Cell(r, 3).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                r++;
+            }
+            var block = ws.Range(first, 1, r - 1, 1);
+            block.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            ws.Cell(first, 1).Style.Font.Bold = true;
+            ws.Cell(first, 1).Style.Alignment.WrapText = true;
+            ws.Cell(first, 1).Style.Alignment.Vertical = XLAlignmentVerticalValues.Top;
+        }
+
+        ws.Column(1).Width = 45;
+        ws.Column(2).Width = 60;
+        ws.Column(3).Width = 10;
+        ws.SheetView.FreezeRows(1);
+
+        using var outStream = new MemoryStream();
+        wb.SaveAs(outStream);
+        return outStream.ToArray();
+    }
 }

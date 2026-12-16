@@ -124,7 +124,7 @@ public class CustomerRepository(AppDbContext db) : ICustomerRepository
             query = query.Where(c => whseNos.Contains(c.WhseNo));
 
         return await query
-            .Select(c => new CustomerGroupingInfo(c.CustKey, c.CusName, c.FirstOrder))
+            .Select(c => new CustomerGroupingInfo(c.CustKey, c.CusName, c.FirstOrder, c.NSlGrp))
             .ToListAsync();
     }
 
